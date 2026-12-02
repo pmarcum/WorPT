@@ -179,6 +179,24 @@ def test_work_effort_months_come_from_the_ftes_and_add_up():
     assert [spec.count(c) for c in ('OddYearColor', 'EvenYearColor', 'SumColor')] == [3, 3, 3] and '[INSERT' not in t
 
 
+def test_anonymous_work_effort_has_numbered_roles_and_the_same_months():
+    """isANONworkEffort: no names, each row NASA's role name with WorPT's number (Co-I 2, Collaborator 1, Postdoc 1;
+    PI and Science PI unnumbered), in the same order and with the same months as NOTANONworkEffort; one column fewer."""
+    members = [person('c', 'coll(1)', 'Gamma', us=False, other_months=[0.25]), person('b', 'co-I(2)', 'Beta'),
+               person('a', 'PI', 'Alpha', other_months=[1, 2]), person('s', 'Sci-PI', 'Sigma'), person('p', 'pd(1)', 'Pi')]
+    goals = [Item('Goal', children=[task('T1', [('a', 26, 0), ('b', 13, 13), ('c', 5.2, 0), ('s', 4, 0), ('p', 52, 0)],
+                                         start=(1, 1), end=(1, 52))])]
+    out = build(proposal(goals, members, n_years=2), ['NOTANONworkEffort', 'isANONworkEffort'])
+    named, anon = out['NOTANONworkEffort'], out['isANONworkEffort']
+    roles = re.findall(r'^\\RoleFormat\{\\WorPTunlessMeasuring\{([^}]*)\}\}', anon, re.M)
+    assert roles == ['PI', 'Science PI', 'Co-I 2', 'Postdoc 1', 'Collaborator 1']
+    assert not re.search(r'Alpha|Beta|Gamma|Sigma|\\NameFormat|\\NameLabel|INSERTNAME', anon) and '[INSERT' not in anon
+    months = lambda t: re.findall(r'\\(?:MonthsFormat|WorkEffortSumCell)\{([^}]*)\}', t)
+    assert months(anon) == months(named) and months(anon)
+    assert '\\multicolumn{9}{c|}' in anon and '\\cline{2-10}' in anon and '\\multicolumn{10}{|p{\\WorPTspanWidth}|}' in anon
+    assert '\\cline{3-11}' in named and '\\multicolumn{11}{|p{\\WorPTspanWidth}|}' in named
+
+
 # ------------------------------------------------ team summaries, named and anonymous
 def summaries_team():
     pi = Person('PI', 'PI', True, last='Doe', first='Jane', middle='Q.', prefix='Dr.', institution='Lunar Institute',

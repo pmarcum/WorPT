@@ -21,7 +21,7 @@ from .effort import Check, compute, label_tree, TEAM, WEEKS_PER_YEAR, WEEKS_PER_
 TEMPLATE_DIR = pathlib.Path(os.environ.get('WORPT_TEMPLATES') or pathlib.Path(__file__).resolve().parents[2] / 'latexTableTemplates')
 ROUND_DOLLARS = 5
 TABLES = ('NOTANONteamSummaries', 'isANONteamSummaries', 'NOTANONtasks', 'NOTANONfte', 'NOTANONhst', 'isANONschedule',
-          'isANONfte', 'isANONtasks', 'isANONtravel', 'isANONnonlabor', 'NOTANONworkEffort', 'isANONpapers')
+          'isANONfte', 'isANONtasks', 'isANONtravel', 'isANONnonlabor', 'NOTANONworkEffort', 'isANONworkEffort', 'isANONpapers')
 
 
 # ------------------------------------------------ JavaScript-compatible text helpers
@@ -652,12 +652,21 @@ def work_effort_role(role):
     return WORK_EFFORT_ROLES.get(base, re.sub(r'\(\s*\d+\s*\)\s*$', '', role or '').strip())
 
 
-def work_effort(c):
+def work_effort_numbered_role(role):
+    """The anonymous work effort table's label for a person: NASA's role name with WorPT's number, as the other
+    anonymous tables number the team: co-I(2) -> Co-I 2, coll(1) -> Collaborator 1, pd(1) -> Postdoc 1; PI -> PI,
+    Sci-PI -> Science PI."""
+    m = re.search(r'\(\s*(\d+)\s*\)\s*$', role or '')
+    return work_effort_role(role) + (f' {m.group(1)}' if m else '')
+
+
+def work_effort(c, name='NOTANONworkEffort'):
     """NASA's Table of Work Effort: for each team member and each year, the months funded by this proposal (NASA
     Support), all their months on this project (Total), and their months on other currently funded projects (as entered
     in WorPT); then the sums over the years, and over the team. Months are the FTE the other tables show, times 12, to
-    one decimal; the sums add up the months shown."""
-    name, n = 'NOTANONworkEffort', c['n']
+    one decimal; the sums add up the months shown. NOTANONworkEffort names each person and their role;
+    isANONworkEffort has no names, only the numbered roles (Co-I 2), with the same numbers."""
+    n, anonymous = c['n'], name.startswith('isANON')
     t = template(name)
     tp = {}
     for key, tag in (('cols', 'YEARCOLUMNS'), ('year', 'YEARHEADER'), ('project', 'THISPROJECTHEADER'), ('month', 'MONTHHEADER'),
@@ -680,10 +689,11 @@ def work_effort(c):
         for y, tr in enumerate(triples):
             team[y] = [a + b for a, b in zip(team[y], tr)]
         numbers += [v for tr in triples for v in tr]
-        s = jrep(jrep(tp['person'], '[INSERTNAME]', q['name']), '[INSERTROLE]', work_effort_role(q['m'].role))
+        if anonymous: s = jrep(tp['person'], '[INSERTROLE]', work_effort_numbered_role(q['m'].role))
+        else: s = jrep(jrep(tp['person'], '[INSERTNAME]', q['name']), '[INSERTROLE]', work_effort_role(q['m'].role))
         rows.append(jrep(s, '[INSERTMONTHS]', cells(tp['months'], triples)))
     numbers += [v for tr in team for v in tr]
-    for k, v in (('[INSERTFILENAME]', name), ('[INSERTLASTYEAR]', n), ('[INSERTLASTCOLUMN]', 2 + 3 * (n + 1)),
+    for k, v in (('[INSERTFILENAME]', name), ('[INSERTLASTYEAR]', n), ('[INSERTLASTCOLUMN]', (1 if anonymous else 2) + 3 * (n + 1)),
                  ('[INSERTNUMBERCOLUMNS]', 3 * (n + 1)), ('[INSERTWIDESTNUMBER]', max((str(v) for v in numbers if v), key=len, default='0')),
                  ('[INSERTYEARCOLUMNS]', groups(tp['cols'])), ('[INSERTYEARHEADERS]', groups(tp['year'])),
                  ('[INSERTTHISPROJECTHEADERS]', groups(tp['project'])), ('[INSERTMONTHHEADERS]', tp['month'] * (n + 1)),
@@ -771,7 +781,8 @@ def build(proposal, names=TABLES):
     c.update(papers=found, paper_checks=paper_checks)
     make = dict(NOTANONteamSummaries=team_summaries, isANONteamSummaries=team_summaries_anonymous, NOTANONtasks=tasks_named, NOTANONhst=hst, isANONschedule=schedule,
                 NOTANONfte=lambda c: fte(c, 'NOTANONfte'), isANONfte=lambda c: fte(c, 'isANONfte'), isANONtasks=tasks_anonymous,
-                isANONtravel=travel, isANONnonlabor=nonlabor, NOTANONworkEffort=work_effort, isANONpapers=papers)
+                isANONtravel=travel, isANONnonlabor=nonlabor, NOTANONworkEffort=work_effort,
+                isANONworkEffort=lambda c: work_effort(c, 'isANONworkEffort'), isANONpapers=papers)
     out = {name: make[name](c) for name in names}
     out['_checks'] = c['r']['checks']
     return out
