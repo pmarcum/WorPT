@@ -169,12 +169,21 @@ def test_work_effort_months_come_from_the_ftes_and_add_up():
     t = build(proposal(goals, members, n_years=2), ['NOTANONworkEffort'])['NOTANONworkEffort']
     rows = {m.group(1): m.group(2) for m in re.finditer(r'\\NameFormat\{\\WorPTunlessMeasuring\{[A-Z] +(\w+)\}\} & \\RoleFormat\{([^}]*)\}', t)}
     assert list(rows) == ['Alpha', 'Beta', 'Gamma'] and rows == {'Alpha': 'PI', 'Beta': 'Co-I', 'Gamma': 'Collaborator'}
-    cells = lambda who: re.findall(r'\\MonthsFormat\{([^}]*)\}', next(l for l in t.splitlines() if who in l))
+    cells = lambda who, k=0: [v[k] for v in re.findall(r'\\MonthsFormat\{\\WorkEffortValue\{([^}]*)\}\{([^}]*)\}\}', next(l for l in t.splitlines() if who in l))]
     z = '\\ZeroMonths'
     assert cells('Alpha') == ['6.0', '6.0', '1.0', z, z, '2.0', '6.0', '6.0', '3.0']     # year 1, year 2, sum
     assert cells('Beta') == [z, '3.0', z, z, z, z, z, '3.0', z]                          # wholly unfunded
     assert cells('Gamma') == [z, '1.2', '0.3', z, z, z, z, '1.2', '0.3']                 # a collaborator: no NASA support
-    assert re.findall(r'\\WorkEffortSumCell\{([^}]*)\}', t) == ['6.0', '10.2', '1.3', z, z, '2.0', '6.0', '10.2', '3.3']
+    sums = lambda k: [v[k] for v in re.findall(r'\\WorkEffortSumCell\{\\WorkEffortValue\{([^}]*)\}\{([^}]*)\}\}', t)]
+    assert sums(0) == ['6.0', '10.2', '1.3', z, z, '2.0', '6.0', '10.2', '3.3']
+    # the same cells in FTE: the FTE tables' numbers; other funded months / 12 rounded as WorPT rounds FTE (1 month: 0.01
+    # steps below 0.1 FTE -> 0.08; 2 months: 0.05 steps -> 0.15); the sums add the FTEs shown (a person's Sum: FTE-years)
+    f = '\\ZeroFTE'
+    assert cells('Alpha', 1) == ['0.50', '0.50', '0.08', f, f, '0.15', '0.50', '0.50', '0.23']
+    assert cells('Beta', 1) == [f, '0.25', f, f, f, f, f, '0.25', f]
+    assert cells('Gamma', 1) == [f, '0.10', '0.02', f, f, f, f, '0.10', '0.02']
+    assert sums(1) == ['0.50', '0.85', '0.10', f, f, '0.15', '0.50', '0.85', '0.25']
+    assert '\\def\\WidestNumber{\\WorkEffortValue{10.2}{0.50}}' in t
     spec = next(l for l in t.splitlines() if l.startswith('|>{\\columncolor'))                      # the year columns, shaded
     assert [spec.count(c) for c in ('OddYearColor', 'EvenYearColor', 'SumColor')] == [3, 3, 3] and '[INSERT' not in t
 
@@ -191,7 +200,7 @@ def test_anonymous_work_effort_has_numbered_roles_and_the_same_months():
     roles = re.findall(r'^\\RoleFormat\{\\WorPTunlessMeasuring\{([^}]*)\}\}', anon, re.M)
     assert roles == ['PI', 'Science PI', 'Co-I 2', 'Postdoc 1', 'Collaborator 1']
     assert not re.search(r'Alpha|Beta|Gamma|Sigma|\\NameFormat|\\NameLabel|INSERTNAME', anon) and '[INSERT' not in anon
-    months = lambda t: re.findall(r'\\(?:MonthsFormat|WorkEffortSumCell)\{([^}]*)\}', t)
+    months = lambda t: re.findall(r'\\(?:MonthsFormat|WorkEffortSumCell)\{\\WorkEffortValue\{([^}]*)\}\{([^}]*)\}', t)
     assert months(anon) == months(named) and months(anon)
     assert '\\multicolumn{9}{c|}' in anon and '\\cline{2-10}' in anon and '\\multicolumn{10}{|p{\\WorPTspanWidth}|}' in anon
     assert '\\cline{3-11}' in named and '\\multicolumn{11}{|p{\\WorPTspanWidth}|}' in named

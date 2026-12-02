@@ -16,7 +16,7 @@ timeline and FTE with no people of its own.
 import dataclasses, math, os, pathlib, re
 from decimal import Decimal, ROUND_HALF_UP
 import numpy as np
-from .effort import Check, compute, label_tree, TEAM, WEEKS_PER_YEAR, WEEKS_PER_QUARTER, week_index
+from .effort import Check, compute, label_tree, mround, TEAM, WEEKS_PER_YEAR, WEEKS_PER_QUARTER, week_index, SMALL_FTE, SMALL_STEP, DEFAULT_STEP
 
 TEMPLATE_DIR = pathlib.Path(os.environ.get('WORPT_TEMPLATES') or pathlib.Path(__file__).resolve().parents[2] / 'latexTableTemplates')
 ROUND_DOLLARS = 5
@@ -665,7 +665,11 @@ def work_effort(c, name='NOTANONworkEffort'):
     Support), all their months on this project (Total), and their months on other currently funded projects (as entered
     in WorPT); then the sums over the years, and over the team. Months are the FTE the other tables show, times 12, to
     one decimal; the sums add up the months shown. NOTANONworkEffort names each person and their role;
-    isANONworkEffort has no names, only the numbered roles (Co-I 2), with the same numbers."""
+    isANONworkEffort has no names, only the numbered roles (Co-I 2), with the same numbers.
+    Every cell holds both numbers, \\WorkEffortValue{months}{FTE}, and worpt.sty's \\WorkEffortUnits switch picks which
+    is printed. The FTEs are the ones the FTE tables show (two decimals); other funded months become FTE (months / 12)
+    rounded as WorPT rounds FTE (0.01 below 0.1 FTE, else the person's FTE accuracy); the FTE sums add up the FTEs
+    shown, so a person's Sum is their FTE-years, as in the FTE tables' Total."""
     n, anonymous = c['n'], name.startswith('isANON')
     t = template(name)
     tp = {}
@@ -673,31 +677,42 @@ def work_effort(c, name='NOTANONworkEffort'):
                      ('person', 'PERSON'), ('months', 'MONTHS'), ('sums', 'SUMMONTHS')):
         t, tp[key] = extract(t, f'START{tag}TEMPLATE', f'END{tag}TEMPLATE')
     tenth = lambda v: Decimal(fixed(v, 1))
-    shown = lambda v: '\\ZeroMonths' if v == 0 else str(v)
+    hundredth = lambda v: Decimal(fixed(v, 2))
+    shown = lambda v, f: '\\WorkEffortValue{' + ('\\ZeroMonths' if v == 0 else str(v)) + '}{' + ('\\ZeroFTE' if f == 0 else str(f)) + '}'
     colors = ['\\WorkEffortOddYearColor' if y % 2 == 0 else '\\WorkEffortEvenYearColor' for y in range(n)] + ['\\WorkEffortSumColor']
     labels = [f'\\YearLabel{{{y + 1}}}' for y in range(n)] + ['\\SumLabel']
     groups = lambda tpl: ''.join(tpl.replace('[INSERTYEARCOLOR]', col).replace('[INSERTYEARLABEL]', lab) for col, lab in zip(colors, labels))
-    def cells(tpl, triples):
-        return ''.join(jrep(jrep(jrep(tpl, '[INSERTNASASUPPORT]', shown(a)), '[INSERTTOTAL]', shown(b)), '[INSERTOTHERFUNDED]', shown(o)) for a, b, o in triples)
-    rows, team, numbers = [], [[Decimal(0)] * 3 for _ in range(n + 1)], []
+    def cells(tpl, triples, ftes):
+        return ''.join(jrep(jrep(jrep(tpl, '[INSERTNASASUPPORT]', shown(a, fa)), '[INSERTTOTAL]', shown(b, fb)), '[INSERTOTHERFUNDED]', shown(o, fo))
+                       for (a, b, o), (fa, fb, fo) in zip(triples, ftes))
+    add = lambda rows3: [tuple(sum((r[k] for r in rows3), Decimal(0)) for k in range(3))]
+    rows, team, team_fte, numbers, fte_numbers = [], [[Decimal(0)] * 3 for _ in range(n + 1)], [[Decimal(0)] * 3 for _ in range(n + 1)], [], []
     for pid in c['order']:
         q = c['people'][pid]
         fte = c['r']['person_year'][q['idx']]
         other = list(q['m'].other_months or [])[:n] + [0] * max(0, n - len(q['m'].other_months or []))
         years = [(tenth(fte[y][2] * 12), tenth(fte[y][0] * 12), tenth(other[y])) for y in range(n)]
-        triples = years + [tuple(sum((yr[k] for yr in years), Decimal(0)) for k in range(3))]
-        for y, tr in enumerate(triples):
+        triples = years + add(years)
+        step = lambda x: SMALL_STEP if x < SMALL_FTE else (q['m'].fte_accuracy or DEFAULT_STEP)
+        other_fte = [hundredth(mround(float(v) / 12, step(float(v) / 12), c['p'].rounding)) for v in other]
+        fyears = [(hundredth(fte[y][2]), hundredth(fte[y][0]), other_fte[y]) for y in range(n)]
+        ftes = fyears + add(fyears)
+        for y, (tr, fr) in enumerate(zip(triples, ftes)):
             team[y] = [a + b for a, b in zip(team[y], tr)]
+            team_fte[y] = [a + b for a, b in zip(team_fte[y], fr)]
         numbers += [v for tr in triples for v in tr]
+        fte_numbers += [v for fr in ftes for v in fr]
         if anonymous: s = jrep(tp['person'], '[INSERTROLE]', work_effort_numbered_role(q['m'].role))
         else: s = jrep(jrep(tp['person'], '[INSERTNAME]', q['name']), '[INSERTROLE]', work_effort_role(q['m'].role))
-        rows.append(jrep(s, '[INSERTMONTHS]', cells(tp['months'], triples)))
+        rows.append(jrep(s, '[INSERTMONTHS]', cells(tp['months'], triples, ftes)))
     numbers += [v for tr in team for v in tr]
+    fte_numbers += [v for fr in team_fte for v in fr]
     for k, v in (('[INSERTFILENAME]', name), ('[INSERTLASTYEAR]', n), ('[INSERTLASTCOLUMN]', (1 if anonymous else 2) + 3 * (n + 1)),
                  ('[INSERTNUMBERCOLUMNS]', 3 * (n + 1)), ('[INSERTWIDESTNUMBER]', max((str(v) for v in numbers if v), key=len, default='0')),
+                 ('[INSERTWIDESTFTE]', max((str(v) for v in fte_numbers if v), key=len, default='0')),
                  ('[INSERTYEARCOLUMNS]', groups(tp['cols'])), ('[INSERTYEARHEADERS]', groups(tp['year'])),
                  ('[INSERTTHISPROJECTHEADERS]', groups(tp['project'])), ('[INSERTMONTHHEADERS]', tp['month'] * (n + 1)),
-                 ('[INSERTPERSONROWS]', '\n'.join(rows)), ('[INSERTSUMMONTHS]', cells(tp['sums'], team))):
+                 ('[INSERTPERSONROWS]', '\n'.join(rows)), ('[INSERTSUMMONTHS]', cells(tp['sums'], team, team_fte))):
         t = t.replace(k, str(v))
     return t
 

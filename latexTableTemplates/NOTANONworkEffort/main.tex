@@ -10,6 +10,7 @@
 %
 
 \newif\ifLandScape                 % establish a boolean variable
+\WorkEffortUnitsReset              % months or FTE as the preamble chose (\WorkEffortUnits{FTE}); see worpt.sty
 
 % ___________________________________________
 %       Default formatting preferences
@@ -52,7 +53,7 @@
 %--- column headers
 \def\NameLabel{\textbf{Name}}
 \def\RoleLabel{\textbf{Role}}
-\def\CommitmentLabel{\textbf{Commitment (months per year)}}
+\def\CommitmentLabel{\textbf{Commitment (\WorkEffortUnitWords\ per year)}}
 \def\YearLabel#1{\textbf{\textit{Year #1}}}
 \def\SumLabel{\textbf{\textit{Sum}}}
 \def\SubheadFont{\scriptsize\itshape}  % "This Project", "NASA Support", "Total", "Other Funded Projects"
@@ -65,15 +66,16 @@
 %--- the rows
 \def\NameFormat#1{#1}                  % a team member's name
 \def\RoleFormat#1{#1}                  % their role
-\def\MonthsFormat#1{#1}                % months (one decimal)
+\def\MonthsFormat#1{#1}                % the numbers: months (one decimal) or FTE (two decimals)
 \def\ZeroMonths{0}                     % how no months at all are shown
+\def\ZeroFTE{0}                        % how no FTE at all is shown
 \def\SumRowLabel{\textbf{Sum of work effort:}}
 \def\SumFormat#1{\textbf{#1}}          % the months in the "Sum of work effort" row
 \def\CommentsLabel{\textbf{Comments:}}
 
 %--- internal parameters used by script but not for user
 \def\NumberYears{[INSERTLASTYEAR]}
-\def\WidestNumber{[INSERTWIDESTNUMBER]}   % the widest number in the month columns
+\def\WidestNumber{\WorkEffortValue{[INSERTWIDESTNUMBER]}{[INSERTWIDESTFTE]}}   % the widest number in the month columns
 \def\NasaTotalRule{{\color{\NasaTotalLineColor}\vrule}}
 \def\WorkEffortSumCell#1{\cellcolor{\WorkEffortSumRowColor}\SumFormat{#1}}
 

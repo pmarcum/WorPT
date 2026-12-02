@@ -616,7 +616,7 @@ def test_any_member_enters_months_on_other_funded_projects(team):
     assert aa['other_months'] == [1.0, 2.5, 0.0]
     assert you(bob, pid)['undo'] == "changing Ann Annson's months on other funded projects"
     latex = ann.ok('get', f'/api/proposals/{pid}/tables/NOTANONworkEffort')['latex']
-    assert re.search(r'Ann +Annson', latex) and '\\MonthsFormat{2.5}' in latex and '\\WorkEffortSumCell{3.5}' in latex
+    assert re.search(r'Ann +Annson', latex) and '\\MonthsFormat{\\WorkEffortValue{2.5}{' in latex and '\\WorkEffortSumCell{\\WorkEffortValue{3.5}{' in latex
     for bad in (['x', 1, 2], 'twelve', 3):
         bob.no('patch', f"/api/members/{aa['id']}", dict(version=aa['version'], other_months=bad), code='invalid')
     snap = ann.ok('post', f'/api/proposals/{pid}/snapshots', dict(name='with months'))['snapshot']

@@ -400,6 +400,38 @@ def test_the_work_effort_table_fits_the_page(cls, years, tmp_path):
     assert not outside_block(tmp_path, tmp_path / 'doc.pdf'), (cls, years)
 
 
+@pytest.mark.parametrize('preamble, first, want', [('', '', ['months', 'months']), ('\\WorkEffortUnits{FTE}', '', ['FTE', 'FTE']),
+                                                   ('', '\\WorkEffortUnits{FTE}', ['FTE', 'months']),
+                                                   ('\\WorkEffortUnits{fte}', '\\WorkEffortUnits{months}', ['months', 'FTE'])],
+                         ids=['default', 'preamble-FTE', 'one-table-FTE', 'one-table-months'])
+@pytest.mark.parametrize('cls', ['article', '{aastex702}'])
+def test_the_work_effort_tables_switch_between_months_and_fte(cls, preamble, first, want, tmp_path):
+    """\\WorkEffortUnits{FTE} in the preamble sets both tables (named and anonymous) in FTE; between a table's \\input and
+    \\begin it changes that table only, and the next table starts again from the preamble's choice. Headings, caption
+    and numbers follow; the anonymous table has no names; both fit the page."""
+    if not works(cls): pytest.skip(f'{cls} does not work on this machine, even without WorPT')
+    if not shutil.which('pdftotext'): pytest.skip('pdftotext is not installed')
+    P = work_effort_plan(2)
+    out = build(P, ['NOTANONworkEffort', 'isANONworkEffort'])
+    shutil.copy(TEMPLATE_DIR / 'worpt.sty', tmp_path)
+    blocks = []
+    for k, name in enumerate(('isANONworkEffort', 'NOTANONworkEffort')):
+        (tmp_path / f'{name}.tex').write_text(out[name])
+        blocks.append(paste_in(name).replace(f'\\input{{{name}}} % reset file parameters', f'\\input{{{name}}}\n' + (first if k == 0 else '')))
+    (tmp_path / 'doc.tex').write_text(documentclass(cls) + '\n' + paste_in('worpt') + preamble + '\n' + EDGES + '\\begin{document}\n' + front(cls) +
+                                      '\n\\clearpage\n'.join(blocks) + '\n\\end{document}\n')
+    log, text = compile_doc(tmp_path)
+    assert not [l for l in log.splitlines() if l.startswith('!')] and 'Overfull \\hbox' not in log, cls
+    anon, named = text.split('\f')[0], '\f'.join(text.split('\f')[1:])
+    for page, units in zip((anon, named), want):
+        assert f'Commitment ({units} per year)' in page and f'in {units} per year' in page, (units, page[:300])
+    fte = re.compile(r'(?<![\d.])0\.\d\d(?!\d)')          # FTEs have two decimals; months one
+    assert [bool(fte.search(page)) for page in (anon, named)] == [u == 'FTE' for u in want]
+    names = [m.last for m in P.members if m.last]
+    assert names and not any(n in anon for n in names) and any(n in named for n in names)
+    assert not outside_block(tmp_path, tmp_path / 'doc.pdf'), cls
+
+
 @pytest.mark.parametrize('landscape', ['', '\\LandScapetrue'], ids=['portrait', 'landscape'])
 @pytest.mark.parametrize('cls', ['article', '{aastex702}', '[twocolumn]{aastex702}', 'revtex4-2'])
 def test_a_work_effort_table_for_a_large_team_runs_over_pages(cls, landscape, tmp_path):

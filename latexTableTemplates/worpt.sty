@@ -325,6 +325,20 @@
 % Used by the travel table's caption; your document's own definition wins.
 \providecommand\smallIndent{\textcolor{white}{$--$}}
 
+% ---- the work effort tables (NOTANONworkEffort, isANONworkEffort): months or FTE
+% \WorkEffortUnits{FTE} in the preamble (after \usepackage{worpt}) sets both tables in FTE; \WorkEffortUnits{months}, the
+% default, in months. Written between a table's \input and \begin lines, it changes that table only. WorPT writes both
+% numbers into every cell (\WorkEffortValue{months}{FTE}), so the switch only picks which one is printed.
+\newif\ifWorPTfte
+\def\WorPT@FTE{FTE}\def\WorPT@fte{fte}\def\WorPT@months{months}
+\newcommand\WorkEffortUnits[1]{\def\WorPT@units{#1}%
+  \ifx\WorPT@units\WorPT@FTE\WorPTftetrue\else\ifx\WorPT@units\WorPT@fte\WorPTftetrue\else
+  \WorPTftefalse\ifx\WorPT@units\WorPT@months\else\PackageWarning{worpt}{\string\WorkEffortUnits{#1}: use FTE or months; using months}\fi\fi\fi}
+\newcommand\WorkEffortValue[2]{\ifWorPTfte#2\else#1\fi}
+\newcommand\WorkEffortUnitWords{\ifWorPTfte FTE\else months\fi}
+\def\WorkEffortUnitsReset{}   % each work effort table starts from the preamble's choice
+\AtBeginDocument{\ifWorPTfte\def\WorkEffortUnitsReset{\WorPTftetrue}\else\def\WorkEffortUnitsReset{\WorPTftefalse}\fi}
+
 % Older documents bring the table files in with \expinput; it works the same as \input.
 \providecommand\expinput[1]{\input{#1}}
 
