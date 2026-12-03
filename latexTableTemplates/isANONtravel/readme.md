@@ -54,7 +54,7 @@ Refer to <b>Customizations</b> section below to add personal preferences in the 
 \input{isANONtravel}  % reset file parameters
 
 \begin{isANONtravel}
-\caption{\normalsize \newline \newline
+\caption[Travel budget]{\normalsize \newline \newline
 \textbf{Notes and assumptions}:
 \newline \newline
 While final destinations are not known at this time, domestic and international costs are estimated based on values taken from NASA Travel Guidebook using historical averages for a \daysPerDomesticTrip-- and \daysPerInternationalTrip--day conference for U.S. and European cities, resp., likely to host topical meetings aligned with the science of the proposed work. Domestic lodging and per diem rates are set by the GSA; international lodging and per diem are set by the Dept. of State (note that M\&IE is included in the per diem values shown here).

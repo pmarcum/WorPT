@@ -93,6 +93,22 @@ def works(cls):
             l.startswith('!') for l in log.read_text(errors='replace').splitlines())
 
 
+@pytest.mark.parametrize('cls', ['article', '{aastex702}', '[modern]{aastex702}'])
+def test_tables_compile_with_the_caption_package_loaded_after_worpt(cls, tmp_path):
+    """A document may load the caption package (even after worpt). With aastex702's modern style it copies each caption
+    into the list of tables, where the line breaks of the travel and non-labor notes are not allowed, so their paste-in
+    captions carry a short title."""
+    if not works(cls): pytest.skip(f'{cls} does not work on this machine, even without WorPT')
+    out = build(load(CASES[1]))
+    shutil.copy(TEMPLATE_DIR / 'worpt.sty', tmp_path)
+    for name in TABLES: (tmp_path / f'{name}.tex').write_text(out[name])
+    (tmp_path / 'doc.tex').write_text(documentclass(cls) + '\n' + paste_in('worpt') + '\\usepackage{caption}\n' + EDGES + '\\begin{document}\n' +
+                                      front(cls) + '\n\n'.join('\\clearpage\n' + paste_in(n) for n in TABLES) + '\n\\end{document}\n')
+    for _ in range(2): subprocess.run(['pdflatex', '-interaction=nonstopmode', 'doc.tex'], cwd=tmp_path, capture_output=True, timeout=300)
+    errors = [l for l in (tmp_path / 'doc.log').read_text(errors='replace').splitlines() if l.startswith('!')]
+    assert not errors and (tmp_path / 'doc.pdf').exists(), f'{cls}: {errors[:5]}'
+
+
 @pytest.mark.parametrize('folder', CASES, ids=[c.name for c in CASES])
 @pytest.mark.parametrize('cls', CLASSES)
 def test_tables_compile_with_worpt_sty_alone(folder, cls, tmp_path):

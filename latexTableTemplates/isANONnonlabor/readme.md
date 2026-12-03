@@ -53,7 +53,7 @@ Refer to <b>Customizations</b> section below to add personal preferences in the 
 \input{isANONnonlabor}   % reset parameters
 
 \begin{isANONnonlabor}
-\caption{
+\caption[Non-labor budget]{
 \normalsize \newline \newline
 \textbf{Notes and assumptions}:
 \newline \newline
