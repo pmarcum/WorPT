@@ -11,6 +11,15 @@
 % ___________________________________________
 \LandScapefalse                  % landscape mode OFF, unless the table needs it (see MinTitleWidth); \LandScapetrue always uses it
 
+%--- a table too tall for one page (a long work plan)
+% auto: on one page when it fits there (a table that floats, like the others); when it doesn't, it is set where its
+%       paste-in block is, and runs on over as many pages as it needs, its headings repeated on each page and its
+%       caption at the end. always: set that way even when it would fit. never: always one page.
+\def\TasksAcrossPages{auto}
+\def\ContinuedFormat{\scriptsize\itshape}                % the "continued" notes where the table breaks
+\def\ContinuedBelowText{continued on next page}           % under each part but the last
+\def\ContinuedAboveText{\tablename~\thetable\ (continued)}  % above each part but the first
+
 %---- column widths
 % The table is as wide as the page's text (in a two-column document it spans both columns). The "Lead" and "Expertise"
 % columns have the widths below; the "Tasks" column gets the width that is left, and a title too long for it is cut
@@ -64,24 +73,20 @@
   \global\WorPTspanWidth=\dimexpr\wd\WorPTmeasureBox-\WorPTstray-2\arrayrulewidth-2\tabcolsep\relax% inside the outer lines
   \endgroup}
 
-\newenvironment{[INSERTFILENAME]}{%
-\[INSERTFILENAME]Layout
-\ifWorPTlandscape
-  \begin{WorPTsidewaysTable}
-\else
-  \begin{table*}[h]
-\fi
-\renewcommand{\arraystretch}{\SpaceBetweenRows}  % changes vertical space bet/ rows
-\setlength{\tabcolsep}{\SpaceBetweenColumns}     % changes horizontal spacing bet/ columns
-\begin{WorPTtabular}{\[INSERTFILENAME]Columns}
-%--- make colorized top banner labels, the column headers
+%--- the parts of the table: its spacing, the column headings, a row for each category and task, and what closes it
+\def\[INSERTFILENAME]Setup{%
+\renewcommand{\arraystretch}{\SpaceBetweenRows}% changes vertical space bet/ rows
+\setlength{\tabcolsep}{\SpaceBetweenColumns}}  % changes horizontal spacing bet/ columns
+\def\[INSERTFILENAME]Head{%
 \hline
-\HeaderFontstyle{\cellcolor{\HeaderColor}\color{\HeaderFontColor}Tasks} & 
-\HeaderFontstyle{\cellcolor{\HeaderColor}\color{\HeaderFontColor}Lead} & 
+\HeaderFontstyle{\cellcolor{\HeaderColor}\color{\HeaderFontColor}Tasks} &
+\HeaderFontstyle{\cellcolor{\HeaderColor}\color{\HeaderFontColor}Lead} &
 \HeaderFontstyle{\cellcolor{\HeaderColor}\color{\HeaderFontColor}Expertise}\\
-\hline
-
-[INSERTTABLECONTENTS]
+\hline}
+\def\[INSERTFILENAME]Rows{%
+[INSERTTABLECONTENTS]}
+\def\[INSERTFILENAME]Foot{}
+\def\[INSERTFILENAME]Body{\[INSERTFILENAME]Head\[INSERTFILENAME]Rows\[INSERTFILENAME]Foot}
 
 % COMMENT: The below is a template for a task CATEGORY entry row of the table
 % COMMENT: Below this row, all the related tasks will be listed (the template for those
@@ -92,15 +97,11 @@
 
 % COMMENT: The below is a template for a task row in the table that falls under a 
 % COMMENT: category.  The template for a category is above, for the task is below
+% COMMENT: (the last row's line is \WorPTlastLine: \hline, or across pages a line with no page break before it)
 [STARTTASKENTRYTEMPLATE]
 \WorPTfitTitle\TaskTitleFormat{[INSERTID]}{[INSERTTITLE]} & [INSERTLEAD] & [INSERTEXPERTS]\\ \hline
 [ENDTASKENTRYTEMPLATE]
 
-\end{WorPTtabular}}
-{%
-\ifWorPTlandscape
-  \end{WorPTsidewaysTable}
-\else
-  \end{table*}
-\fi
-}
+%--- the environment (worpt.sty): one float when the table fits on a page; otherwise set where it is written, across
+% as many pages as it needs (\TasksAcrossPages: auto, always or never)
+\WorPTtableEnvironment{[INSERTFILENAME]}{\TasksAcrossPages}{3}

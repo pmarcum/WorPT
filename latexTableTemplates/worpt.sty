@@ -115,7 +115,7 @@
   \WorPT@kill\kill\hline#7\endfoot
   \WorPT@kill\kill\endlastfoot
   \expandafter#3#4% (the foot opened first: the rows' last line then sees the foot's first, and they make a double line)
-  \noalign{\penalty\@M\vbox{\def\@captype{table}\let\caption\WorPT@caption\addtocounter{table}\m@ne#5\par}}%
+  \noalign{\penalty\@M\vbox{\def\@captype{table}\let\caption\WorPT@caption\let\\\@normalcr\addtocounter{table}\m@ne#5\par}}% (\\ in the caption: a new line, not a table row)
   \endlongtable
   \endgroup
   \addvspace\bigskipamount}

@@ -44,5 +44,16 @@
     "\\smallIndent \\textbf{co-I(1)}: 1 domestic trip; 0 intern'l trips;\\newline}"
    ]
   }
+ ],
+ "NOTANONtasks": [
+  {
+   "reason": "The task list can run over several pages (\\TasksAcrossPages): its last row's line is \\WorPTlastLine, which is \\hline on one page and, across pages, a closing line with no page break before it.",
+   "old": [
+    "C2: {Task C2 title} & Vantongeren & Thibodeaux, Abernathy\\\\ \\hline"
+   ],
+   "new": [
+    "C2: {Task C2 title} & Vantongeren & Thibodeaux, Abernathy\\\\ \\WorPTlastLine"
+   ]
+  }
  ]
 }

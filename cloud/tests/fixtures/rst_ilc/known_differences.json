@@ -69,5 +69,16 @@
     "\\TravelSubcatFontstyle{~~~Domestic}  & \\TravelSubcatAmountFontstyle{\\$8,460} & \\TravelSubcatAmountFontstyle{\\$5,690} & \\TravelSubcatAmountFontstyle{\\$0} & \\TravelSubcatTotalFontstyle{\\$14,150}\\\\"
    ]
   }
+ ],
+ "NOTANONtasks": [
+  {
+   "reason": "The task list can run over several pages (\\TasksAcrossPages): its last row's line is \\WorPTlastLine, which is \\hline on one page and, across pages, a closing line with no page break before it.",
+   "old": [
+    "D4: {Task D4 title} & Lindqvist & team\\\\ \\hline"
+   ],
+   "new": [
+    "D4: {Task D4 title} & Lindqvist & team\\\\ \\WorPTlastLine"
+   ]
+  }
  ]
 }

@@ -53,9 +53,11 @@ Refer to <b>Customizations</b> section below to add personal preferences in the 
 %::::::::::::::::::: start NOTANONtasks :::::::::::::::::::
 %\clearpage                                          % [optional] (could instead use \newpage, or comment out)
 \input{NOTANONtasks} % reset file parameters
+%\LandScapetrue                % [optional] turn the table sideways
+%\def\TasksAcrossPages{always} % [optional] auto (default): one page if it fits, else across pages; always; never
 
 \begin{NOTANONtasks}
-\caption[Task management and team responsibilities]{\normalsize\textbf{Task Management and Team Responsibilities}:\\
+\caption{\protect\normalsize\textbf{Task Management and Team Responsibilities}:\\
 The tasks (gray headers) and sub-tasks (left), with specific assignments for the roles of task lead (middle) and expertise / analysis assistance (right).} \label{tab:NOTANONtasks}
 \end{NOTANONtasks}
 %::::::::::::::::::: end NOTANONtasks :::::::::::::::::::::
@@ -80,6 +82,18 @@ NOTE: you can PICK AND CHOOSE the lines you want to paste into your document; yo
                               Options   
 <!-- . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . -->
 <table>
+
+<tr>
+<td><b>A table too tall for one page</b></td>
+<td><pre><code>
+\def\TasksAcrossPages{<mark>auto</mark>}   % auto, always or never
+\def\ContinuedFormat{<mark>\scriptsize\itshape</mark>}
+\def\ContinuedBelowText{<mark>continued on next page</mark>}
+\def\ContinuedAboveText{<mark>\tablename~\thetable\ (continued)</mark>}
+</code></pre>
+<i>auto</i> (the default): the table is one float when it fits on a page. When it doesn't (a long work plan), it is set where its paste-in block is and runs on over as many pages as it needs, upright or sideways (with <code>\LandScapetrue</code>, or when it needs landscape mode): the column headings are repeated at the top of each page, "continued" notes mark the breaks, and the caption comes once, at the end. <i>always</i> sets it that way even when it would fit; <i>never</i> always keeps it to one page.
+</td>
+</tr>
 
 <tr>
 <td><b>Table orientation</b></td>

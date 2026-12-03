@@ -341,7 +341,10 @@ def tasks_named(c):
             experts = ', '.join(_lastname(c, e) for e in row['experts'])
             s = jsub(task, r'\[INSERTID\]', row['label'])
             out.append(jsub(jsub(jsub(s, r'\[INSERTTITLE\]', row['short']), r'\[INSERTLEAD\]', lead), r'\[INSERTEXPERTS\]', experts))
-    return jrep(t, '[INSERTTABLECONTENTS]', '\n'.join(out))
+    rows = '\n'.join(out)
+    k = rows.rfind('\\\\ \\hline')                  # the last row's line closes the table: \WorPTlastLine (worpt.sty)
+    if k >= 0: rows = rows[:k] + '\\\\ \\WorPTlastLine' + rows[k + len('\\\\ \\hline'):]
+    return jrep(t, '[INSERTTABLECONTENTS]', rows)
 
 
 def _consolidate(roles):

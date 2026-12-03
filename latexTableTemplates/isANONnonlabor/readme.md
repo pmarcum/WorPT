@@ -53,8 +53,8 @@ Refer to <b>Customizations</b> section below to add personal preferences in the 
 \input{isANONnonlabor}   % reset parameters
 
 \begin{isANONnonlabor}
-\caption[Non-labor budget]{
-\normalsize \newline \newline
+\caption{
+\protect\normalsize \newline \newline
 \textbf{Notes and assumptions}:
 \newline \newline
 {\color{red}\underline{\scshape{Equipment Costs}}: [Describe the equipment requested, by year, and why it is needed.]}

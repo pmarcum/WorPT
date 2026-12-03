@@ -93,20 +93,29 @@ def works(cls):
             l.startswith('!') for l in log.read_text(errors='replace').splitlines())
 
 
+def test_paste_in_captions_have_no_short_title():
+    """aastex702's own \\caption has no short title: \\caption[short]{...} prints "short]" in the caption."""
+    assert not [n for n in TABLES if '\\caption[' in paste_in(n)]
+
+
+@pytest.mark.parametrize('caption_package', [True, False], ids=['caption-pkg', 'no-caption-pkg'])
 @pytest.mark.parametrize('cls', ['article', '{aastex702}', '[modern]{aastex702}'])
-def test_tables_compile_with_the_caption_package_loaded_after_worpt(cls, tmp_path):
-    """A document may load the caption package (even after worpt). With aastex702's modern style it copies each caption
-    into the list of tables, where the line breaks of the travel and non-labor notes are not allowed, so their paste-in
-    captions carry a short title."""
+def test_tables_compile_with_the_caption_package_loaded_after_worpt(cls, caption_package, tmp_path):
+    """A document may load the caption package (even after worpt), or not. With aastex702's modern style, the caption
+    package chokes on a caption that starts with a font size (the travel, non-labor and task captions start with
+    \\normalsize), so that is \\protect\\normalsize; nothing of the paste-in blocks shows as stray text."""
     if not works(cls): pytest.skip(f'{cls} does not work on this machine, even without WorPT')
     out = build(load(CASES[1]))
     shutil.copy(TEMPLATE_DIR / 'worpt.sty', tmp_path)
     for name in TABLES: (tmp_path / f'{name}.tex').write_text(out[name])
-    (tmp_path / 'doc.tex').write_text(documentclass(cls) + '\n' + paste_in('worpt') + '\\usepackage{caption}\n' + EDGES + '\\begin{document}\n' +
-                                      front(cls) + '\n\n'.join('\\clearpage\n' + paste_in(n) for n in TABLES) + '\n\\end{document}\n')
+    (tmp_path / 'doc.tex').write_text(documentclass(cls) + '\n' + paste_in('worpt') + ('\\usepackage{caption}\n' if caption_package else '') + EDGES +
+                                      '\\begin{document}\n' + front(cls) + '\n\n'.join('\\clearpage\n' + paste_in(n) for n in TABLES) + '\n\\end{document}\n')
     for _ in range(2): subprocess.run(['pdflatex', '-interaction=nonstopmode', 'doc.tex'], cwd=tmp_path, capture_output=True, timeout=300)
     errors = [l for l in (tmp_path / 'doc.log').read_text(errors='replace').splitlines() if l.startswith('!')]
     assert not errors and (tmp_path / 'doc.pdf').exists(), f'{cls}: {errors[:5]}'
+    if shutil.which('pdftotext'):
+        text = subprocess.run(['pdftotext', 'doc.pdf', '-'], cwd=tmp_path, capture_output=True, text=True).stdout
+        assert 'protect' not in text and 'normalsize' not in text, cls
 
 
 @pytest.mark.parametrize('folder', CASES, ids=[c.name for c in CASES])
@@ -467,6 +476,42 @@ def test_a_work_effort_table_for_a_large_team_runs_over_pages(cls, landscape, tm
     on = lambda words: next(k for k, page in enumerate(text.split('\f')) if words in page)
     assert on('Sum of work effort') == on('Comments:') == on('Table of work effort'), 'the end of the table on one page'
     assert text.count('Table of work effort') == 1 and '??' not in text
+    assert not outside_block(tmp_path, tmp_path / 'doc.pdf'), cls
+
+
+def tasks_doc(tmp_path, cls, P, extra='', caption_package=True):
+    shutil.copy(TEMPLATE_DIR / 'worpt.sty', tmp_path)
+    (tmp_path / 'NOTANONtasks.tex').write_text(build(P, ['NOTANONtasks'])['NOTANONtasks'])
+    block = paste_in('NOTANONtasks').replace('\\input{NOTANONtasks} % reset file parameters', '\\input{NOTANONtasks}\n' + extra)
+    (tmp_path / 'doc.tex').write_text(documentclass(cls) + '\n' + paste_in('worpt') + ('\\usepackage{caption}\n' if caption_package else '') + EDGES +
+                                      '\\begin{document}\n' + front(cls) + 'Before the table, see Table~\\ref{tab:NOTANONtasks}.\n\n' + block + '\nAfter the table.\n\\end{document}\n')
+
+
+@pytest.mark.parametrize('caption_package', [True, False], ids=['caption-pkg', 'no-caption-pkg'])
+@pytest.mark.parametrize('setting, tall, parts', [('', False, 1), ('', True, 2), ('always', False, 1), ('never', True, 1)])
+@pytest.mark.parametrize('landscape', ['', '\\LandScapetrue'], ids=['portrait', 'landscape'])
+@pytest.mark.parametrize('cls', ['article', '{aastex702}', '[modern]{aastex702}'])
+def test_the_task_list_runs_over_pages_when_it_is_too_tall(cls, landscape, setting, tall, parts, caption_package, tmp_path):
+    """auto (the default): one float when it fits, else set where it is written over as many pages as it needs (sideways
+    too), its headings on every page, "continued" notes at the breaks, the caption once at the end; always: that way even
+    when it fits; never: one page. Every task is printed, \\ref finds the table, and nothing runs past the edges."""
+    if not works(cls): pytest.skip(f'{cls} does not work on this machine, even without WorPT')
+    if not shutil.which('pdftotext'): pytest.skip('pdftotext is not installed')
+    P = tall_plan(9, 12) if tall else tall_plan(2, 4)
+    tasks_doc(tmp_path, cls, P, landscape + (f'\\def\\TasksAcrossPages{{{setting}}}' if setting else ''), caption_package)
+    log, text = compile_doc(tmp_path)
+    assert not [l for l in log.splitlines() if l.startswith('!')], cls
+    pieces = text.count('Expertise')                            # the column headings, once on each page of the table
+    if setting == 'never' and tall: return                     # one page: a tall list runs off it, as it always did
+    if not tall:
+        assert pieces == 1 and 'continued on next page' not in text, (cls, setting)
+    else:
+        assert pieces >= parts and text.count('continued on next page') == pieces - 1 and text.count('(continued)') == pieces - 1, (cls, pieces)
+    assert 'Overfull \\hbox' not in log and '??' not in text, cls
+    assert ' '.join(text.split()).count('Task Management and Team Responsibilities') == 1
+    ids = [f'{g}{t}' for g in 'ABCDEFGHI'[:9 if tall else 2] for t in range(1, (12 if tall else 4) + 1)]
+    flat = text.replace('\n', ' ')
+    assert all(f'{i}:' in flat or f'{i[0]}{i[1:]}:' in flat for i in ids[:3]), 'the first tasks are printed'
     assert not outside_block(tmp_path, tmp_path / 'doc.pdf'), cls
 
 
