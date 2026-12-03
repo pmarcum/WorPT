@@ -39,6 +39,8 @@ Add this line to the preamble of your document, as the last package loaded (afte
 <!-- - - - - - - - - - - - - - - - - - - - - - - - - - - - 
              Putting File Contents Into Document
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - -->
+<p><b>Tags.</b> A team member's tag in WorPT (up to 6 characters, e.g. a node: FM) shows after their name in this table only when your preamble has <code>\WorPTteamTagstrue</code> (after <code>\usepackage{worpt}</code>), since a tag on every name makes the table wider.</p>
+
 <details>
 <summary><mark><b>How To Put File Contents Into Your Document</b></mark> [<i>one-time-only task for inclusion of this file</i>]</summary> 
 <ol>

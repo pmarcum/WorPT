@@ -626,6 +626,30 @@ def test_any_member_enters_months_on_other_funded_projects(team):
     assert ann.ok('get', f'/api/proposals/{pid}')['members'][0]['other_months'] == [1.0, 2.5, 0.0]
 
 
+def test_team_member_tag(team):
+    """A team member's optional tag (e.g. a node, FM) belongs to their place on this work plan: spaces are tidied, more than
+    six characters is refused with a message (never cut), only the team's editors change it, it reaches the tables, can be
+    undone, and comes back with a snapshot."""
+    ann, bob, pid = team['ann'], team['bob'], team['pid']
+    aa = ann.ok('get', f'/api/proposals/{pid}')['members'][0]
+    assert aa['tag'] == ''
+    aa = ann.ok('patch', f"/api/members/{aa['id']}", dict(version=aa['version'], tag='  FM '))['member']
+    assert aa['tag'] == 'FM'
+    assert you(ann, pid)['undo'] == "changing Ann Annson's tag"
+    err = ann.no('patch', f"/api/members/{aa['id']}", dict(version=aa['version'], tag='Forward'), code='invalid')
+    assert 'at most 6 characters' in str(err)
+    assert ann.ok('get', f'/api/proposals/{pid}')['members'][0]['tag'] == 'FM'           # refused, so nothing changed
+    bob.no('patch', f"/api/members/{aa['id']}", dict(version=aa['version'], tag='SA'))   # not one of the team's editors
+    named = ann.ok('get', f'/api/proposals/{pid}/tables/NOTANONworkEffort')['latex']
+    anon = ann.ok('get', f'/api/proposals/{pid}/tables/isANONworkEffort')['latex']
+    assert re.search(r'Ann +Annson\\WorPTtag\{FM\}', named) and 'PI\\WorPTtag{FM}' in anon
+    snap = ann.ok('post', f'/api/proposals/{pid}/snapshots', dict(name='tagged'))['snapshot']
+    undo(ann, pid)
+    assert ann.ok('get', f'/api/proposals/{pid}')['members'][0]['tag'] == ''
+    ann.ok('post', f"/api/snapshots/{snap['id']}/restore")
+    assert ann.ok('get', f'/api/proposals/{pid}')['members'][0]['tag'] == 'FM'
+
+
 # ------------------------------------------------ snapshots
 def plan_of(api, pid):
     """The parts of a proposal a restore brings back, without ids and versions."""

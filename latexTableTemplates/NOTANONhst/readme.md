@@ -37,6 +37,8 @@ Add this line to the preamble of your document, as the last package loaded (afte
 <!-- - - - - - - - - - - - - - - - - - - - - - - - - - - - 
              Putting File Contents Into Document
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - -->
+<p><b>Tags.</b> A team member's tag in WorPT (up to 6 characters, e.g. a node: FM) is printed after their name: Jane Doe (FM). <code>\renewcommand\WorPTtag[1]{...}</code> after <code>\usepackage{worpt}</code> changes how tags look.</p>
+
 <details>
 <summary><mark><b>How To Put File Contents Into Your Document</b></mark> [<i>one-time-only task for inclusion of this file</i>]</summary> 
 <ol>

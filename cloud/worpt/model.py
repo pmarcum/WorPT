@@ -17,6 +17,7 @@ class Person(Member):
     task_summary: str = ''    # short HST-style role text (HST table)
     trips: list = field(default_factory=list)   # per year: [domestic trips, international trips]
     other_months: list = field(default_factory=list)   # per year: months committed to other currently funded projects
+    tag: str = ''             # optional, e.g. a node (FM): printed "(FM)" after the name, or the role in anonymous tables
 
 
 @dataclass

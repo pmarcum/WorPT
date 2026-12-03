@@ -569,6 +569,34 @@ def test_paper_tag_prints_paper_n_or_the_documents_short_form(tmp_path):
         assert 'Paper 1 (Year 1, Q2): Deep halos' in flat, flat                                  # the papers list keeps its label
 
 
+def test_team_tags_print_after_names_and_roles_and_the_switch_adds_them_to_the_schedule_and_task_lists(tmp_path):
+    """Tags print " (FM)" after a name, or a role in the anonymous tables, in the per-person tables; the schedule and both
+    task lists show them only after \\WorPTteamTagstrue, where the anonymous task list merges roles only with the same tag."""
+    if not works('{aastex702}'): pytest.skip('aastex702 does not work on this machine')
+    import dataclasses
+    from worpt.model import Item, Person, Proposal
+    from test_tables import task
+    team = [Person('PI', 'PI', True, last='Doe', first='Jane', tag='FM'), Person('co-I 1', 'co-I(1)', True, last='Bee', first='Al', tag='SA'),
+            Person('co-I 2', 'co-I(2)', True, last='Cee', first='Bo', tag='SA'), Person('coll 1', 'coll(1)', True, last='Dee', first='Cy')]
+    goals = [Item('Science', children=[task('Imaging', [('PI', 4, 0), ('co-I 1', 2, 0), ('co-I 2', 2, 0), ('coll 1', 1, 0)], start=(1, 1), end=(1, 30))])]
+    people = ['NOTANONworkEffort', 'isANONworkEffort', 'NOTANONfte', 'isANONfte', 'NOTANONteamSummaries', 'isANONteamSummaries']
+    switched = ['isANONschedule', 'isANONtasks', 'NOTANONtasks']
+    out = build(Proposal('T', 'NASA', 1, team, goals), people + switched)
+    texts = {}
+    for on in (False, True):
+        d = tmp_path / str(on); d.mkdir(); shutil.copy(TEMPLATE_DIR / 'worpt.sty', d)
+        for name in people + switched: (d / f'{name}.tex').write_text(out[name])
+        (d / 'doc.tex').write_text(documentclass('{aastex702}') + '\n' + paste_in('worpt') + ('\\WorPTteamTagstrue\n' if on else '') +
+                                   '\\begin{document}\n' + '\n'.join('\\clearpage\n' + paste_in(n) for n in people + switched) + '\n\\end{document}\n')
+        log, text = compile_doc(d)
+        assert not [l for l in log.splitlines() if l.startswith('!')], [l for l in log.splitlines() if l.startswith('!')][:3]
+        texts[on] = ' '.join(text.split())
+    for flat in texts.values():
+        assert 'Jane Doe (FM)' in flat and 'PI (FM)' in flat and 'Co-I 1 (SA)' in flat and 'Dee (' not in flat   # per-person tables, both ways
+    assert 'co-I(1,2) (SA), coll(1)' in texts[True] and 'co-I(1,2), coll(1)' in texts[False]       # anonymous task list
+    assert 'Doe (FM)' in texts[True] and texts[True].count('(FM)') > texts[False].count('(FM)')    # named task list and schedule
+
+
 @pytest.mark.parametrize('cls', ['article', '{aastex702}', '[twocolumn]{aastex702}', '{aastex631}', 'revtex4-2'])
 def test_planned_papers_list(cls, tmp_path):
     """\\listplannedpapers gives each paper as a paragraph: its label and finish (Paper 1 (Year 1, Q2):), the title in

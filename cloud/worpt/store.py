@@ -73,7 +73,7 @@ TRAVEL_DEFAULT = dict(airfare=[0, 0, 0], perdiem=[0, 0, 0], conference=[0, 0, 0]
 EDITABLE = dict(
     people=('email', 'first', 'middle', 'last', 'prefix', 'suffix', 'institution', 'position', 'us', 'expertise', 'pronoun'),
     proposals=('title', 'program', 'n_years', 'rounding', 'travel'),
-    members=('role', 'is_lead', 'fte_accuracy', 'bio_summary', 'task_summary', 'trips', 'other_months'),     # short_id follows the role
+    members=('role', 'is_lead', 'fte_accuracy', 'bio_summary', 'task_summary', 'trips', 'other_months', 'tag'),     # short_id follows the role
     items=('title', 'short_title', 'description', 'start_year', 'start_week', 'end_year', 'end_week'),
     assignments=('member_id', 'is_team', 'is_lead', 'weeks', 'unfunded'),
     nonlabor=('item', 'amounts'))
@@ -88,7 +88,9 @@ ADDED_COLUMNS = [('people', 'expertise', "TEXT NOT NULL DEFAULT ''"), ('people',
                  ('items', 'description', "TEXT NOT NULL DEFAULT ''"),   # a note on what the item stands for; printed only for papers (Paper N: titles)
                  ('history', 'step', 'INTEGER'),                         # the step (request) a change was part of, for undo
                  ('proposals', 'frozen_at', 'TEXT'), ('proposals', 'frozen_by', 'TEXT'),   # a frozen work plan can't be changed
-                 ('members', 'other_months', "TEXT NOT NULL DEFAULT '[]'")]   # per year: months on other currently funded projects
+                 ('members', 'other_months', "TEXT NOT NULL DEFAULT '[]'"),   # per year: months on other currently funded projects
+                 ('members', 'tag', "TEXT NOT NULL DEFAULT ''")]              # optional, e.g. a node (FM); printed "(FM)" after the name or role
+TAG_MAX = 6                      # a team member's tag is at most this many characters, to keep table columns narrow
 ID_TABLES = ('people', 'members', 'items', 'assignments', 'nonlabor')      # numbered rows; a number is never used twice
 TIMELINE = ('start_year', 'start_week', 'end_year', 'end_week')
 
@@ -517,6 +519,10 @@ class Store:
                                  proposal_id, f['short_id'], member_id or -1)
                 if other: raise WorptError(f'Someone on this work plan is already {other["role"]}; only one person can have that role.', 'duplicate')
         if 'is_lead' in f: f['is_lead'] = 1 if f['is_lead'] else 0
+        if 'tag' in f:                                                  # optional, e.g. a node (FM); never cut, refused when too long
+            f['tag'] = ' '.join(str(f['tag'] or '').split())
+            if len(f['tag']) > TAG_MAX:
+                raise WorptError(f'A tag can be at most {TAG_MAX} characters (e.g. FM), so table columns stay narrow; "{f["tag"]}" has {len(f["tag"])}.', 'invalid')
         if 'other_months' in f:                                         # a number for each year
             given = f['other_months']
             try: f['other_months'] = [float(v or 0) for v in given] if isinstance(given, list) else None
@@ -887,7 +893,7 @@ class Store:
                 member_id[m['id']] = self.insert_row(db, user, 'members', dict(
                     id=own('members', m['id']), proposal_id=pid, person_id=m['person_id'], short_id=role_label(role), role=role, is_lead=int(m['is_lead']),
                     fte_accuracy=m['fte_accuracy'], bio_summary=m['bio_summary'], task_summary=m['task_summary'], trips=m['trips'],
-                    other_months=m.get('other_months') or []), pid)['id']
+                    other_months=m.get('other_months') or [], tag=m.get('tag') or ''), pid)['id']   # older snapshots have no tag
             item_id, pending = {}, [weeks_from_quarters(dict(i)) for i in data['items']]   # snapshots saved before weeks have quarters
             while pending:                                                  # parents before their children
                 ready = [i for i in pending if i['parent_id'] is None or i['parent_id'] in item_id]
@@ -1151,6 +1157,7 @@ class Store:
             if act == 'delete': return f'taking {n} off the team'
             if changed == {'trips'}: return f"changing {n}'s trips"
             if changed == {'other_months'}: return f"changing {n}'s months on other funded projects"
+            if changed == {'tag'}: return f"changing {n}'s tag"
             if 'is_lead' in changed: return f'changing whether {n} is a full editor'
             if 'role' in changed: return f"changing {n}'s role"
             return f"changing {n}'s team details"
@@ -1173,7 +1180,7 @@ class Store:
         members = [Person(m['short_id'], m['role'], m['us'], m['fte_accuracy'], last=m['last'], first=m['first'], middle=m['middle'],
                           prefix=m['prefix'], suffix=m['suffix'], institution=m['institution'], position=m['position'],
                           bio_summary=m['bio_summary'], task_summary=m['task_summary'], trips=m['trips'],
-                          other_months=m.get('other_months') or []) for m in data['members']]
+                          other_months=m.get('other_months') or [], tag=m.get('tag') or '') for m in data['members']]
         nodes = {i['id']: Item(i['title'], short_title=i.get('short_title', ''), description=i.get('description', ''), start=(i['start_year'], i['start_week']) if i['start_year'] and i['start_week'] else None,
                                end=(i['end_year'], i['end_week']) if i['end_year'] and i['end_week'] else None) for i in data['items']}
         for a in data['assignments']:

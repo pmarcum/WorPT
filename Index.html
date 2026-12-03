@@ -1100,6 +1100,8 @@ function viewTeam() {
       '<button type="button" class="btn" style="margin-top:6px" data-editperson="' + m.person_id + '">Profile…</button></td>' +
       '<td>' + (m.us ? rolePicker('member:' + m.id, m.role, v) : '<select aria-label="Role" disabled><option>Collaborator</option></select><div class="sub">non-US institution</div>') +
       '<div class="sub" style="margin-top:4px">shown as <b style="color:var(--text)">' + esc(m.short_id) + '</b></div></td>' +
+      '<td><input type="text" size="5" data-save="member:' + m.id + ':tag" value="' + esc(m.tag || '') + '" placeholder="e.g. FM" aria-label="Tag"' +
+        ' title="Optional, up to 6 characters (e.g. a node: FM). The tables print it after the name, or the role: Co-I 2 (FM)."' + v + '></td>' +
       '<td><input type="checkbox" data-save="member:' + m.id + ':is_lead" aria-label="Full editor"' + (m.is_lead ? ' checked' : '') + v + '></td>' +
       '<td><input type="text" inputmode="decimal" data-num="dec" data-save="member:' + m.id + ':fte_accuracy" value="' + esc(m.fte_accuracy == null ? '' : m.fte_accuracy) + '" placeholder="0.05" aria-label="FTE accuracy"' + v + '></td>' +
       '<td style="min-width:420px">' + summaryStart(m) + '<div class="tsum"><textarea data-save="member:' + m.id + ':bio_summary" aria-label="Team summary for ' + esc(personName(m)) + '"' + v + ' style="min-height:96px">' + esc(m.bio_summary) + '</textarea>' +
@@ -1117,8 +1119,8 @@ function viewTeam() {
     '<button type="button" class="btn" style="align-self:flex-end" data-act="newPerson">New person…</button></div>' +
     '<p class="hint">WorPT numbers co-Is, postdocs, grad and undergrad students, and collaborators by itself (co-I 1, co-I 2…), in order of last name, as in the tables, and closes the gap when someone leaves. The PI, Sci-PI and Admin-PI are one person each. People at non-US institutions are always collaborators. Each person is shown by their role, never their name, so the plan and tables can stay anonymous.</p></fieldset>' : '';
   return '<div class="card"><h2 class="h2">Team</h2>' + (can ? '' : '<p class="hint" style="margin:0 0 8px">Only this work plan\'s full editors (and admins) change the team; you can see it here.</p>') +
-    '<div class="scroll"><table class="t"><thead><tr><th>Person</th><th>Role</th><th>Full editor</th><th>FTE accuracy</th><th>Team summary, and their part in the plan</th>' + (hst ? '<th>HST role text</th>' : '') + '<th></th></tr></thead><tbody>' +
-    (rows || '<tr><td colspan="7" class="muted">No one yet.</td></tr>') + '</tbody></table></div>' + add + '</div>' + viewOtherMonths();
+    '<div class="scroll"><table class="t"><thead><tr><th>Person</th><th>Role</th><th title="Optional, up to 6 characters (e.g. a node: FM), printed after the name or role in the tables">Tag</th><th>Full editor</th><th>FTE accuracy</th><th>Team summary, and their part in the plan</th>' + (hst ? '<th>HST role text</th>' : '') + '<th></th></tr></thead><tbody>' +
+    (rows || '<tr><td colspan="8" class="muted">No one yet.</td></tr>') + '</tbody></table></div>' + add + '</div>' + viewOtherMonths();
 }
 
 /** Each person's months per year on other currently funded projects (for NASA's Table of Work Effort); anyone on the

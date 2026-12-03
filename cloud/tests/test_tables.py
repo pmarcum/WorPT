@@ -317,3 +317,42 @@ def test_every_table_names_a_paper_by_worpts_number():
         assert 'Paper 7' not in t and 'Paper 1:' not in t and 'WorPTpaperTag{2}: First' not in t and 'paper:Halos' not in t, name
     assert '\\WorPTpaperTag{4}: Streams (short)' in out['isANONschedule']
     assert not any('stays in the dashboard' in out[n] for n in TABLES)
+
+
+# ------------------------------------------------ team member tags
+def tagged_team():
+    import dataclasses
+    a, b, b2, c = person('a', 'PI', 'Alpha'), person('b', 'co-I(1)', 'Beta'), person('d', 'co-I(2)', 'Delta'), person('c', 'coll(1)', 'Gamma')
+    return [dataclasses.replace(a, tag='FM'), dataclasses.replace(b, tag='SA'), dataclasses.replace(b2, tag='SA'), c]
+
+
+def test_tags_follow_the_name_or_role_in_the_per_person_tables():
+    """A member's tag prints after their name in the named tables, after their role in the anonymous ones (worpt.sty's
+    \\WorPTtag gives " (FM)"); someone with no tag is unchanged, and a team with no tags gives exactly the same tables."""
+    goals = [Item('G', children=[task('t', [('a', 4, 0), ('b', 2, 0), ('d', 2, 0), ('c', 1, 0)])])]
+    out = build(proposal(goals, tagged_team()))
+    assert re.search(r'A +Alpha\\WorPTtag\{FM\}', out['NOTANONworkEffort']) and 'Co-I 1\\WorPTtag{SA}' in out['isANONworkEffort']
+    assert 'Collaborator 1\\WorPTtag' not in out['isANONworkEffort'] and 'Gamma\\WorPTtag' not in out['NOTANONworkEffort']
+    assert '{Co-I 2\\WorPTtag{SA}}' in out['isANONworkEffort'] and '#1{PI}#1{Co-I 1}' in out['NOTANONworkEffort']   # named: the Role column has no tag
+    assert re.search(r'A +Alpha\\WorPTtag\{FM\} &', out['NOTANONfte']) and re.search(r'PI\\WorPTtag\{FM\}', out['isANONfte'])
+    assert 'Alpha\\WorPTtag{FM}' in out['NOTANONteamSummaries'] and 'Co-I 1\\WorPTtag{SA}' in out['isANONteamSummaries']
+    assert 'Alpha\\WorPTtag{FM} \\newline' in out['NOTANONhst']
+    plain = build(proposal(goals, [person('a', 'PI', 'Alpha'), person('b', 'co-I(1)', 'Beta'), person('d', 'co-I(2)', 'Delta'), person('c', 'coll(1)', 'Gamma')]))
+    assert all(not re.search(r'WorPTtag|WorPTteamTag|WorPTteamChoice', v) for k, v in plain.items() if k != '_checks')
+
+
+def test_tags_in_the_schedule_and_task_lists_wait_for_the_switch():
+    """The schedule and task lists write \\WorPTteamTag{FM}, printed only after \\WorPTteamTagstrue. In the anonymous
+    task list, roles merge only with the same tag, so the cell holds both lists and worpt.sty picks one."""
+    goals = [Item('G', children=[task('t', [('a', 4, 0), ('b', 2, 0), ('d', 2, 0), ('c', 1, 0)])])]
+    out = build(proposal(goals, tagged_team()))
+    assert 'PI\\WorPTteamTag{FM}' in out['isANONtasks']
+    assert '\\WorPTteamChoice{co-I(1,2), coll(1)}{co-I(1,2)\\WorPTtag{SA}, coll(1)}' in out['isANONtasks']
+    assert 'Alpha\\WorPTteamTag{FM}' in out['NOTANONtasks'] and 'Beta\\WorPTteamTag{SA}, Delta\\WorPTteamTag{SA}, Gamma &' not in out['NOTANONtasks']
+    assert 'Beta\\WorPTteamTag{SA}, Delta\\WorPTteamTag{SA}, Gamma' in out['NOTANONtasks']
+    assert '\\FundedUsTeam{a\\WorPTteamTag{FM}}' in out['isANONschedule'] and '\\UnfundedUsTeam{c}' in out['isANONschedule']
+
+
+def test_consolidate_merges_only_roles_with_the_same_tag():
+    assert tables._consolidate(['co-I(1)', 'co-I(3)', 'co-I(2)']) == 'co-I(1,2,3)'
+    assert tables._consolidate(['co-I(1)', 'co-I(3)', 'co-I(2)'], ['FM', 'FM', '']) == 'co-I(1,3)\\WorPTtag{FM}, co-I(2)'

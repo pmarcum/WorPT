@@ -122,6 +122,14 @@ def full_role(role):
     return ''
 
 
+def tag_tex(m, command='\\WorPTtag'):
+    """A team member's optional tag (e.g. a node, FM) as LaTeX to put after their name, or their role in the anonymous
+    tables: \\WorPTtag{FM}, which worpt.sty prints " (FM)". The schedule and task lists use \\WorPTteamTag{FM}, printed
+    only after \\WorPTteamTagstrue. Nothing for someone with no tag (or for the team as a whole)."""
+    tag = (getattr(m, 'tag', '') or '').strip() if m is not None else ''
+    return f'{command}{{{tag}}}' if tag else ''
+
+
 # The team's order, by kind of role (PI, Admin PI, Science PI, co-Is, postdocs, grad students, undergrads, anyone with
 # another role, collaborators). A role's kind is its short form without a number (co-I(2) -> co-I): the one-person roles
 # are matched whole (so a typed "Pipeline lead" is not the PI), the numbered ones by how they start.
@@ -211,7 +219,7 @@ def team_summaries(c):
         q = c['people'][pid]
         role = q['full_role'] if re.search('hst', c['p'].program, re.I) else q['newrole']
         s = jrep(para, '[INSERTPREFIX]', q['m'].prefix)
-        s = jrep(s, '[INSERTNAME]', q['name'])
+        s = jrep(s, '[INSERTNAME]', q['name'] + tag_tex(q['m']))
         s = jrep(s, '[INSERTROLE]', role)
         out.append(jrep(s, '[INSERTBIOSUMMARY]', q['m'].bio_summary))
     _summary_checks(c, False)
@@ -241,14 +249,16 @@ def anon_label(role):
 def named_start(q, program):
     """What the named team summaries put in front of a person's text: "Dr. Jane Q. Doe, PI," (full role names for HST)."""
     role = q['full_role'] if re.search('hst', program, re.I) else q['newrole']
-    return ' '.join(f"{q['m'].prefix} {q['name']}, {role},".split())
+    tag = f" ({q['m'].tag.strip()})" if getattr(q['m'], 'tag', '').strip() else ''
+    return ' '.join(f"{q['m'].prefix} {q['name']}{tag}, {role},".split())
 
 
 def summary_starts(p):
     """{member id: (named start, anonymous label)}, for the dashboard to show in front of each team summary."""
     c = dict(p=p, people={m.id: dict(m=m, newrole=new, full_role=full_role(m.role),
                                      name=re.sub(r',\Z', '', f'{m.first} {m.middle} {m.last}, {m.suffix}'.strip())) for m, new in numbered_roles(p.members)})
-    return {mid: (named_start(q, p.program), anon_label(q['newrole'])) for mid, q in c['people'].items()}
+    tag = lambda m: f' ({m.tag.strip()})' if getattr(m, 'tag', '').strip() else ''
+    return {mid: (named_start(q, p.program), anon_label(q['newrole']) + tag(q['m'])) for mid, q in c['people'].items()}
 
 
 def _name_forms(m):
@@ -319,13 +329,15 @@ def team_summaries_anonymous(c):
     out = []
     for pid in c['order']:
         q = c['people'][pid]
-        s = jrep(para, '[INSERTLABEL]', c['anon_people'][pid][1])
+        s = jrep(para, '[INSERTLABEL]', c['anon_people'][pid][1] + tag_tex(q['m']))
         out.append(jrep(s, '[INSERTBIOSUMMARY]', anonymize(q['m'].bio_summary, pid, c['anon_people'])))
     return clean_up(jrep(t, '[INSERTSUMMARIES]', jsub('\n'.join(out), r'\\par *\Z', '', every=False)))
 
 
 def _lastname(c, e):
-    return TEAM if e['id'] == TEAM else c['people'][e['id']]['m'].last
+    if e['id'] == TEAM: return TEAM
+    m = c['people'][e['id']]['m']
+    return m.last + tag_tex(m, '\\WorPTteamTag')
 
 
 def tasks_named(c):
@@ -347,20 +359,23 @@ def tasks_named(c):
     return jrep(t, '[INSERTTABLECONTENTS]', rows)
 
 
-def _consolidate(roles):
-    """co-I(1), co-I(3) -> co-I(1,3) (numbers sorted as text)."""
+def _consolidate(roles, tags=None):
+    """co-I(1), co-I(3) -> co-I(1,3) (numbers sorted as text). With tags (one per role, '' for none), only roles with
+    the same tag are merged, each followed by its tag: co-I(1)\\WorPTtag{FM}, co-I(3)\\WorPTtag{FM}, co-I(2)
+    -> co-I(1,3)\\WorPTtag{FM}, co-I(2)."""
+    tags = list(tags) if tags else [''] * len(roles)
     merged, prefixes = [], []
-    for role in roles:
-        pre = role.split('(')[0]
+    for role, tag in zip(roles, tags):
+        pre = (role.split('(')[0], tag)
         if pre in prefixes and '(' in role:
             k = prefixes.index(pre)
-            nums = [x.strip() for x in merged[k].replace(pre, '', 1).replace('(', '', 1).replace(')', '', 1).split(',')]
-            nums.append(role.replace(pre, '', 1).replace('(', '', 1).replace(')', '', 1).strip())
+            nums = [x.strip() for x in merged[k].replace(pre[0], '', 1).replace('(', '', 1).replace(')', '', 1).split(',')]
+            nums.append(role.replace(pre[0], '', 1).replace('(', '', 1).replace(')', '', 1).strip())
             nums = [general(float(x)) if x else '0' for x in nums]
-            merged[k] = pre + '(' + ','.join(sorted(dict.fromkeys(nums))) + ')'
+            merged[k] = pre[0] + '(' + ','.join(sorted(dict.fromkeys(nums))) + ')'
         else:
             merged.append(role); prefixes.append(pre)
-    return ', '.join(merged)
+    return ', '.join(r + (f'\\WorPTtag{{{t}}}' if t else '') for r, (_, t) in zip(merged, prefixes))
 
 
 def tasks_anonymous(c):
@@ -374,7 +389,10 @@ def tasks_anonymous(c):
             continue
         roles = [c['people'][e['id']]['newrole'] for e in row['experts']]          # FIX-5: team shows as "team"
         experts = TEAM if roles == [TEAM] else _consolidate(roles)
-        lead = c['people'][row['lead']['id']]['newrole'] if row['lead'] else ''
+        tags = [(c['people'][e['id']]['m'].tag or '').strip() if c['people'][e['id']]['m'] else '' for e in row['experts']]
+        if experts != TEAM and any(tags):              # tagged roles merge only with the same tag: worpt.sty picks the list shown
+            experts = '\\WorPTteamChoice{' + experts + '}{' + _consolidate(roles, tags) + '}'
+        lead = c['people'][row['lead']['id']]['newrole'] + tag_tex(c['people'][row['lead']['id']]['m'], '\\WorPTteamTag') if row['lead'] else ''
         quarter = lambda yw: (yw[0], (yw[1] - 1) // WEEKS_PER_QUARTER + 1) if yw else ('', '')     # the quarter a week falls in
         (sy, sq), (fy, fq) = quarter(row['start']), quarter(row['end'])
         s = jrep(task, '[INSERTTASKID]', row['label'])
@@ -391,7 +409,7 @@ def _fte_value(val, places, threshold):
     return fixed(val, places)
 
 
-def _fte_section(t, col, c, tp, small_to_zero, label):
+def _fte_section(t, col, c, tp, small_to_zero, label, anonymous=False):
     n = c['n']
     per_year, grand, out = [0.0] * n, 0.0, []
     m = re.search(r'leq\$([0-9.]+)', tp['below'])
@@ -404,10 +422,11 @@ def _fte_section(t, col, c, tp, small_to_zero, label):
     for pid in c['order']:
         q = c['people'][pid]
         total = float(q['total'][col])
+        name, role = q['name'] + ('' if anonymous else tag_tex(q['m'])), q['m'].role + (tag_tex(q['m']) if anonymous else '')   # tag after the name, or the role
         if small_to_zero and 0 < total <= minvalue:
-            out.append(jrep(jrep(tp['below'], '[INSERTNAME]', q['name']), '[INSERTROLE]', q['m'].role))   # FIX-6
+            out.append(jrep(jrep(tp['below'], '[INSERTNAME]', name), '[INSERTROLE]', role))   # FIX-6
             continue
-        s = jrep(jrep(tp['above'], '[INSERTNAME]', q['name']), '[INSERTROLE]', q['m'].role)
+        s = jrep(jrep(tp['above'], '[INSERTNAME]', name), '[INSERTROLE]', role)
         s = jrep(s, '[INSERTTOTAL]', _fte_value(total, places(total), minvalue))
         vals = []
         for y in range(n):
@@ -431,9 +450,10 @@ def fte(c, name):
     for key, tag in (('above', 'ABOVETHRESHOLD'), ('below', 'BELOWTHRESHOLD'), ('fte', 'ANNUALFTE'), ('total', 'ANNUALTOTALFTE')):
         t, tp[key] = extract(t, f'START{tag}TEMPLATE', f'END{tag}TEMPLATE')
     t = jrep(t, '[INSERTLISTOFYEARLABELS]', ''.join(jrep(year, '[INSERTYEARNUMBER]', y) for y in range(1, n + 1)))
-    t = _fte_section(t, 2, c, tp, False, 'FUNDED')
-    t = _fte_section(t, 1, c, tp, True, 'UNFUNDED')
-    return _fte_section(t, 0, c, tp, True, 'BOTH')
+    anonymous = name.startswith('isANON')
+    t = _fte_section(t, 2, c, tp, False, 'FUNDED', anonymous)
+    t = _fte_section(t, 1, c, tp, True, 'UNFUNDED', anonymous)
+    return _fte_section(t, 0, c, tp, True, 'BOTH', anonymous)
 
 
 def hst(c):
@@ -444,7 +464,7 @@ def hst(c):
     for pid in c['order']:
         q = c['people'][pid]; m = q['m']
         pis[re.sub('[^a-z]', '', m.role.lower())] = q['name']
-        s = jsub(rowt, r'\[INSERTNAME\]', q['name'] + ' \\newline{' + q['full_role'] + '}')
+        s = jsub(rowt, r'\[INSERTNAME\]', q['name'] + tag_tex(m) + ' \\newline{' + q['full_role'] + '}')
         s = jsub(s, r'\[INSERTJOB\]', m.position + ' \\newline{' + m.institution + '} \\newline{' + q['us'] + '}')
         s = jsub(s, r'\[INSERTDESC\]', m.task_summary)
         s = jsub(s, r'\[INSERTFUNDING\]', 'Y' if q['funded_total'] > 0 else 'N')
@@ -504,7 +524,7 @@ def schedule(c):
         idx = {pid: c['people'][pid]['idx'] for pid in order}
         def kind(pid):
             return 'international' if not members[pid].us else 'unfunded' if members[pid].collaborator else 'funded'
-        t = jrep(t, '[INSERTTEAMLABELLIST]', ''.join(jrep(tp['label_' + kind(pid)], '[TEAMID]', pid) for pid in order))
+        t = jrep(t, '[INSERTTEAMLABELLIST]', ''.join(jrep(tp['label_' + kind(pid)], '[TEAMID]', pid + tag_tex(members[pid], '\\WorPTteamTag')) for pid in order))
         def team_cells(row):
             """Lead, funded, unfunded (some or all of the person's weeks on it unfunded) or none, for each member in order."""
             on = set()
@@ -705,15 +725,16 @@ def work_effort(c, name='NOTANONworkEffort'):
             team_fte[y] = [a + b for a, b in zip(team_fte[y], fr)]
         numbers += [v for tr in triples for v in tr]
         fte_numbers += [v for fr in ftes for v in fr]
-        if anonymous: s = jrep(tp['person'], '[INSERTROLE]', work_effort_numbered_role(q['m'].role))
-        else: s = jrep(jrep(tp['person'], '[INSERTNAME]', q['name']), '[INSERTROLE]', work_effort_numbered_role(q['m'].role))
+        if anonymous: s = jrep(tp['person'], '[INSERTROLE]', work_effort_numbered_role(q['m'].role) + tag_tex(q['m']))     # tag after the role
+        else: s = jrep(jrep(tp['person'], '[INSERTNAME]', q['name'] + tag_tex(q['m'])), '[INSERTROLE]', work_effort_numbered_role(q['m'].role))
         rows.append(jrep(s, '[INSERTMONTHS]', cells(tp['months'], triples, ftes)))
     numbers += [v for tr in team for v in tr]
     fte_numbers += [v for fr in team_fte for v in fr]
     for k, v in (('[INSERTFILENAME]', name), ('[INSERTLASTYEAR]', n), ('[INSERTLASTCOLUMN]', (1 if anonymous else 2) + 3 * (n + 1)),
                  ('[INSERTNUMBERCOLUMNS]', 3 * (n + 1)), ('[INSERTWIDESTNUMBER]', max((str(v) for v in numbers if v), key=len, default='0')),
                  ('[INSERTWIDESTFTE]', max((str(v) for v in fte_numbers if v), key=len, default='0')),
-                 ('[INSERTROLELIST]', ''.join('#1{' + work_effort_numbered_role(c['people'][pid]['m'].role) + '}' for pid in c['order'])),
+                 ('[INSERTROLELIST]', ''.join('#1{' + work_effort_numbered_role(c['people'][pid]['m'].role) + (tag_tex(c['people'][pid]['m']) if anonymous else '') + '}'
+                                              for pid in c['order'])),
                  ('[INSERTYEARCOLUMNS]', groups(tp['cols'])), ('[INSERTYEARHEADERS]', groups(tp['year'])),
                  ('[INSERTTHISPROJECTHEADERS]', groups(tp['project'])), ('[INSERTMONTHHEADERS]', tp['month'] * (n + 1)),
                  ('[INSERTPERSONROWS]', '\n'.join(rows)), ('[INSERTSUMMONTHS]', cells(tp['sums'], team, team_fte))):
@@ -773,7 +794,7 @@ def papers(c):
     return template('isANONpapers').replace('[INSERTFILENAME]', 'isANONpapers').replace('[INSERTPAPERS]', lines.rstrip('\n'))
 
 
-PERSON_TEXT = ('last', 'first', 'middle', 'prefix', 'suffix', 'institution', 'position', 'bio_summary', 'task_summary')
+PERSON_TEXT = ('last', 'first', 'middle', 'prefix', 'suffix', 'institution', 'position', 'bio_summary', 'task_summary', 'tag')
 
 
 def latex_text(s):

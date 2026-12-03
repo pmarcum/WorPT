@@ -287,6 +287,18 @@
     \node at (0,0) {\WorPTdollar};%
   \end{tikzpicture}}}
 
+% ------------------------------------------------ team member tags
+% A team member's optional tag in WorPT (up to 6 characters, e.g. a node: FM) is printed after their name, or after their
+% role in the anonymous tables, as "Jane Doe (FM)" or "Co-I 2 (FM)": in the team summaries, FTE, work effort and HST
+% tables always; in the schedule and task lists only after \WorPTteamTagstrue (after \usepackage{worpt}), since a tag on
+% every name there makes those tables wider. \renewcommand\WorPTtag[1]{...} changes how a tag looks everywhere.
+\newcommand\WorPTtag[1]{~(#1)}
+\newif\ifWorPTteamTags
+\newcommand\WorPTteamTag[1]{\ifWorPTteamTags\WorPTtag{#1}\fi}
+% The anonymous task list writes its team as \WorPTteamChoice{co-I(1,2)}{co-I(1)\WorPTtag{FM}, co-I(2)\WorPTtag{SA}}:
+% roles merge only when their tags match, so the list differs with tags on.
+\newcommand\WorPTteamChoice[2]{\ifWorPTteamTags#2\else#1\fi}
+
 % ------------------------------------------------ planned papers
 % In the schedule, task and work-effort tables each paper is named \WorPTpaperTag{N}: title, printed "Paper 1: title".
 % \renewcommand\WorPTpaperTag[1]{P#1} (after \usepackage{worpt}) gives the shorter "P1: title" in those tables; the
