@@ -667,8 +667,8 @@ def work_effort(c, name='NOTANONworkEffort'):
     """NASA's Table of Work Effort: for each team member and each year, the months funded by this proposal (NASA
     Support), all their months on this project (Total), and their months on other currently funded projects (as entered
     in WorPT); then the sums over the years, and over the team. Months are the FTE the other tables show, times 12, to
-    one decimal; the sums add up the months shown. NOTANONworkEffort names each person and their role;
-    isANONworkEffort has no names, only the numbered roles (Co-I 2), with the same numbers.
+    one decimal; the sums add up the months shown. NOTANONworkEffort names each person and their numbered role (Co-I 2,
+    WorPT's number); isANONworkEffort has no names, only the same numbered roles.
     Every cell holds both numbers, \\WorkEffortValue{months}{FTE}, and worpt.sty's \\WorkEffortUnits switch picks which
     is printed. The FTEs are the ones the FTE tables show (two decimals); other funded months become FTE (months / 12)
     rounded as WorPT rounds FTE (0.01 below 0.1 FTE, else the person's FTE accuracy); the FTE sums add up the FTEs
@@ -706,13 +706,14 @@ def work_effort(c, name='NOTANONworkEffort'):
         numbers += [v for tr in triples for v in tr]
         fte_numbers += [v for fr in ftes for v in fr]
         if anonymous: s = jrep(tp['person'], '[INSERTROLE]', work_effort_numbered_role(q['m'].role))
-        else: s = jrep(jrep(tp['person'], '[INSERTNAME]', q['name']), '[INSERTROLE]', work_effort_role(q['m'].role))
+        else: s = jrep(jrep(tp['person'], '[INSERTNAME]', q['name']), '[INSERTROLE]', work_effort_numbered_role(q['m'].role))
         rows.append(jrep(s, '[INSERTMONTHS]', cells(tp['months'], triples, ftes)))
     numbers += [v for tr in team for v in tr]
     fte_numbers += [v for fr in team_fte for v in fr]
     for k, v in (('[INSERTFILENAME]', name), ('[INSERTLASTYEAR]', n), ('[INSERTLASTCOLUMN]', (1 if anonymous else 2) + 3 * (n + 1)),
                  ('[INSERTNUMBERCOLUMNS]', 3 * (n + 1)), ('[INSERTWIDESTNUMBER]', max((str(v) for v in numbers if v), key=len, default='0')),
                  ('[INSERTWIDESTFTE]', max((str(v) for v in fte_numbers if v), key=len, default='0')),
+                 ('[INSERTROLELIST]', ''.join('#1{' + work_effort_numbered_role(c['people'][pid]['m'].role) + '}' for pid in c['order'])),
                  ('[INSERTYEARCOLUMNS]', groups(tp['cols'])), ('[INSERTYEARHEADERS]', groups(tp['year'])),
                  ('[INSERTTHISPROJECTHEADERS]', groups(tp['project'])), ('[INSERTMONTHHEADERS]', tp['month'] * (n + 1)),
                  ('[INSERTPERSONROWS]', '\n'.join(rows)), ('[INSERTSUMMONTHS]', cells(tp['sums'], team, team_fte))):

@@ -162,13 +162,13 @@ def test_team_order_by_kind_of_role_then_last_name():
 def test_work_effort_months_come_from_the_ftes_and_add_up():
     """NASA Support = funded FTE x 12, Total = all FTE x 12, to one decimal; Other Funded Projects as entered (to one
     decimal); the Sum columns add each person's years and the bottom row the team, using the months as shown; no
-    months at all is \\ZeroMonths; roles as NASA names them, the team in the tables' order."""
+    months at all is \\ZeroMonths; roles as NASA names them, with WorPT's numbers; the team in the tables' order."""
     members = [person('c', 'coll(1)', 'Gamma', us=False, other_months=[0.25]), person('b', 'co-I(1)', 'Beta'),
                person('a', 'PI', 'Alpha', other_months=[1, 2])]
     goals = [Item('Goal', children=[task('T1', [('a', 26, 0), ('b', 13, 13), ('c', 5.2, 0)], start=(1, 1), end=(1, 52))])]
     t = build(proposal(goals, members, n_years=2), ['NOTANONworkEffort'])['NOTANONworkEffort']
     rows = {m.group(1): m.group(2) for m in re.finditer(r'\\NameFormat\{\\WorPTunlessMeasuring\{[A-Z] +(\w+)\}\} & \\RoleFormat\{([^}]*)\}', t)}
-    assert list(rows) == ['Alpha', 'Beta', 'Gamma'] and rows == {'Alpha': 'PI', 'Beta': 'Co-I', 'Gamma': 'Collaborator'}
+    assert list(rows) == ['Alpha', 'Beta', 'Gamma'] and rows == {'Alpha': 'PI', 'Beta': 'Co-I 1', 'Gamma': 'Collaborator 1'}
     cells = lambda who, k=0: [v[k] for v in re.findall(r'\\MonthsFormat\{\\WorkEffortValue\{([^}]*)\}\{([^}]*)\}\}', next(l for l in t.splitlines() if who in l))]
     z = '\\ZeroMonths'
     assert cells('Alpha') == ['6.0', '6.0', '1.0', z, z, '2.0', '6.0', '6.0', '3.0']     # year 1, year 2, sum

@@ -76,6 +76,7 @@
 %--- internal parameters used by script but not for user
 \def\NumberYears{[INSERTLASTYEAR]}
 \def\WidestNumber{\WorkEffortValue{[INSERTWIDESTNUMBER]}{[INSERTWIDESTFTE]}}   % the widest number in the month columns
+\def\[INSERTFILENAME]Roles#1{[INSERTROLELIST]}   % each role in the Role column, for its width
 \def\NasaTotalRule{{\color{\NasaTotalLineColor}\vrule}}
 \def\WorkEffortSumCell#1{\cellcolor{\WorkEffortSumRowColor}\SumFormat{#1}}
 
@@ -83,7 +84,7 @@
 % Funded Projects), each year's shaded (written out year by year: aastex and revtex misread a repeat inside a repeat)
 \def\[INSERTFILENAME]Columns{
 |>{\raggedright\arraybackslash\leavevmode}p{\WorPTtitleWidth}% Name: the width left over
-|>{\leavevmode}l% Role
+|>{\leavevmode}p{\WorPTroleWidth}% Role: as wide as the widest role (measured, so a table across pages is right on the first run)
 [INSERTYEARCOLUMNS]%
 |}
 
@@ -115,6 +116,9 @@
   \ifdim\dimexpr\dimen0+\MinNameWidth\relax>\dimexpr#1+0.1pt\relax\global\WorPTlandscapetrue\fi
   \global\WorPTtitleWidth=\dimexpr#1-\dimen0\relax}
 \def\[INSERTFILENAME]Measure{% the month columns' width; then the table's width with full spacing (\dimen4) and none (\dimen6)
+  \global\WorPTroleWidth=0pt
+  \def\[INSERTFILENAME]RoleWide##1{\sbox0{\RoleFormat{##1}}\[INSERTFILENAME]AtLeast\WorPTroleWidth{\wd0}}%
+  \[INSERTFILENAME]RoleWide{\RoleLabel}\[INSERTFILENAME]Roles\[INSERTFILENAME]RoleWide
   \global\WorPTnumberWidth=0pt
   \def\[INSERTFILENAME]Wide##1{\sbox0{##1}\[INSERTFILENAME]AtLeast\WorPTnumberWidth{\wd0}}%
   \[INSERTFILENAME]Wide{\SubheadFont NASA}\[INSERTFILENAME]Wide{\SubheadFont Support}\[INSERTFILENAME]Wide{\SubheadFont Total}%
