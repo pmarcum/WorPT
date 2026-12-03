@@ -666,7 +666,7 @@ def nonlabor(c):
 
 # The roles as NASA's Table of Work Effort names them (no numbers): a role's kind is its short form without a number.
 WORK_EFFORT_ROLES = {'pi': 'PI', 'principal-investigator': 'PI', 'sci-pi': 'Science PI', 'science-pi': 'Science PI',
-                     'admin-pi': 'Admin PI', 'administrative-pi': 'Admin PI', 'co-i': 'Co-I', 'coi': 'Co-I', 'coll': 'Collaborator',
+                     'admin-pi': 'Admin PI', 'administrative-pi': 'Admin PI', 'co-i': 'Co-I', 'coi': 'Co-I', 'coll': 'collab',
                      'pd': 'Postdoc', 'gst': 'Grad Student', 'ust': 'Undergrad Student'}
 
 
@@ -677,7 +677,7 @@ def work_effort_role(role):
 
 def work_effort_numbered_role(role):
     """The anonymous work effort table's label for a person: NASA's role name with WorPT's number, as the other
-    anonymous tables number the team: co-I(2) -> Co-I 2, coll(1) -> Collaborator 1, pd(1) -> Postdoc 1; PI -> PI,
+    anonymous tables number the team: co-I(2) -> Co-I 2, coll(1) -> collab 1 (as in the schedule), pd(1) -> Postdoc 1; PI -> PI,
     Sci-PI -> Science PI."""
     m = re.search(r'\(\s*(\d+)\s*\)\s*$', role or '')
     return work_effort_role(role) + (f' {m.group(1)}' if m else '')

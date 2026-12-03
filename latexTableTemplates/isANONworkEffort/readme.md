@@ -13,7 +13,7 @@
 member and each year, the months committed to this project that this proposal funds (<i>NASA Support</i>), all the
 months they commit to this project, funded by this proposal or not (<i>Total</i>), and the months committed to other
 currently funded projects (<i>Other Funded Projects</i>); then the sums over the years (<i>Sum</i>) and over the team
-(<i>Sum of work effort</i>), and a Comments row. It has no Name column: each row is labeled by NASA's role name with WorPT's number (PI, Science PI, Co-I 1, Postdoc 1, Collaborator 1 ...), the same numbers the other anonymous tables use.
+(<i>Sum of work effort</i>), and a Comments row. It has no Name column: each row is labeled by NASA's role name with WorPT's number (PI, Science PI, Co-I 1, Postdoc 1, collab 1 ...), the same numbers the other anonymous tables use.
 </details>
 </td>
 </tr>

@@ -50,7 +50,7 @@ Add this line to the preamble of your document, as the last package loaded (afte
 <li>No months at all is shown as 0.</li>
 <li><b>Months or FTE.</b> Every number is in the file twice, in months and in FTE, and a switch picks which is printed: <code>\WorkEffortUnits{FTE}</code> in your preamble (after <code>\usepackage{worpt}</code>) sets both work effort tables, named and anonymous, in FTE; <code>\WorkEffortUnits{months}</code> (the default) in months. Written between a table's <code>\input</code> and <code>\begin</code> lines, it changes that table only. The heading and the caption say months or FTE to match. In FTE: <i>NASA Support</i> and <i>Total</i> are the FTEs the FTE tables show; <i>Other Funded Projects</i> are the months entered, divided by 12 and rounded as WorPT rounds FTE (to 0.01 below 0.1 FTE, otherwise to the person's FTE accuracy); a person's <i>Sum</i> adds up their years' FTEs (FTE-years, as in the FTE tables' Total), and the <i>Sum of work effort</i> row adds up the team.</li>
 <li>The team is listed as in the other tables: PI, Science PI, Admin PI, Co-Is, postdocs, grad and undergrad students, anyone with another role, collaborators; by last name within each.</li>
-<li>The Role column gives NASA's role name with WorPT's number (PI, Science PI, Co-I 1, Postdoc 1, Collaborator 1 ...), the same numbers the anonymous tables use.</li>
+<li>The Role column gives NASA's role name with WorPT's number (PI, Science PI, Co-I 1, Postdoc 1, collab 1 ...), the same numbers the anonymous tables use.</li>
 </ul>
 </details>
 

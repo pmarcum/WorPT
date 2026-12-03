@@ -177,7 +177,7 @@ def test_work_effort_months_come_from_the_ftes_and_add_up():
     goals = [Item('Goal', children=[task('T1', [('a', 26, 0), ('b', 13, 13), ('c', 5.2, 0)], start=(1, 1), end=(1, 52))])]
     t = build(proposal(goals, members, n_years=2), ['NOTANONworkEffort'])['NOTANONworkEffort']
     rows = {m.group(1): m.group(2) for m in re.finditer(r'\\NameFormat\{\\WorPTunlessMeasuring\{[A-Z] +(\w+)\}\} & \\RoleFormat\{([^}]*)\}', t)}
-    assert list(rows) == ['Alpha', 'Beta', 'Gamma'] and rows == {'Alpha': 'PI', 'Beta': 'Co-I 1', 'Gamma': 'Collaborator 1'}
+    assert list(rows) == ['Alpha', 'Beta', 'Gamma'] and rows == {'Alpha': 'PI', 'Beta': 'Co-I 1', 'Gamma': 'collab 1'}
     cells = lambda who, k=0: [v[k] for v in re.findall(r'\\MonthsFormat\{\\WorkEffortValue\{([^}]*)\}\{([^}]*)\}\}', next(l for l in t.splitlines() if who in l))]
     z = '\\ZeroMonths'
     assert cells('Alpha') == ['6.0', '6.0', '1.0', z, z, '2.0', '6.0', '6.0', '3.0']     # year 1, year 2, sum
@@ -198,7 +198,7 @@ def test_work_effort_months_come_from_the_ftes_and_add_up():
 
 
 def test_anonymous_work_effort_has_numbered_roles_and_the_same_months():
-    """isANONworkEffort: no names, each row NASA's role name with WorPT's number (Co-I 2, Collaborator 1, Postdoc 1;
+    """isANONworkEffort: no names, each row NASA's role name with WorPT's number (Co-I 2, collab 1, Postdoc 1;
     PI and Science PI unnumbered), in the same order and with the same months as NOTANONworkEffort; one column fewer."""
     members = [person('c', 'coll(1)', 'Gamma', us=False, other_months=[0.25]), person('b', 'co-I(2)', 'Beta'),
                person('a', 'PI', 'Alpha', other_months=[1, 2]), person('s', 'Sci-PI', 'Sigma'), person('p', 'pd(1)', 'Pi')]
@@ -207,7 +207,7 @@ def test_anonymous_work_effort_has_numbered_roles_and_the_same_months():
     out = build(proposal(goals, members, n_years=2), ['NOTANONworkEffort', 'isANONworkEffort'])
     named, anon = out['NOTANONworkEffort'], out['isANONworkEffort']
     roles = re.findall(r'^\\RoleFormat\{\\WorPTunlessMeasuring\{([^}]*)\}\}', anon, re.M)
-    assert roles == ['PI', 'Science PI', 'Co-I 2', 'Postdoc 1', 'Collaborator 1']
+    assert roles == ['PI', 'Science PI', 'Co-I 2', 'Postdoc 1', 'collab 1']
     assert not re.search(r'Alpha|Beta|Gamma|Sigma|\\NameFormat|\\NameLabel|INSERTNAME', anon) and '[INSERT' not in anon
     months = lambda t: re.findall(r'\\(?:MonthsFormat|WorkEffortSumCell)\{\\WorkEffortValue\{([^}]*)\}\{([^}]*)\}', t)
     assert months(anon) == months(named) and months(anon)
@@ -332,7 +332,7 @@ def test_tags_follow_the_name_or_role_in_the_per_person_tables():
     goals = [Item('G', children=[task('t', [('a', 4, 0), ('b', 2, 0), ('d', 2, 0), ('c', 1, 0)])])]
     out = build(proposal(goals, tagged_team()))
     assert re.search(r'A +Alpha\\WorPTtag\{FM\}', out['NOTANONworkEffort']) and 'Co-I 1\\WorPTtag{SA}' in out['isANONworkEffort']
-    assert 'Collaborator 1\\WorPTtag' not in out['isANONworkEffort'] and 'Gamma\\WorPTtag' not in out['NOTANONworkEffort']
+    assert 'collab 1\\WorPTtag' not in out['isANONworkEffort'] and 'Gamma\\WorPTtag' not in out['NOTANONworkEffort']
     assert '{Co-I 2\\WorPTtag{SA}}' in out['isANONworkEffort'] and '#1{PI}#1{Co-I 1}' in out['NOTANONworkEffort']   # named: the Role column has no tag
     assert re.search(r'A +Alpha\\WorPTtag\{FM\} &', out['NOTANONfte']) and re.search(r'PI\\WorPTtag\{FM\}', out['isANONfte'])
     assert 'Alpha\\WorPTtag{FM}' in out['NOTANONteamSummaries'] and 'Co-I 1\\WorPTtag{SA}' in out['isANONteamSummaries']

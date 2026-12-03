@@ -410,16 +410,12 @@ def work_effort_plan(years, people=0):
 @pytest.mark.parametrize('cls', ['article', '{aastex702}', '{aastex631}', 'revtex4-2', '[twocolumn]{aastex702}', '[reprint]{revtex4-2}'])
 def test_the_work_effort_table_fits_the_page(cls, years, tmp_path):
     """As wide as the text, upright or sideways (narrower spacing, then landscape mode, then smaller headings over the
-    months, as needed), with nothing past the edges; five years fit in aastex and revtex (not in plain article, whose
-    text is narrow: there WorPT warns)."""
+    months, as needed), with nothing past the edges; five years fit in aastex, revtex and plain article."""
     if not works(cls): pytest.skip(f'{cls} does not work on this machine, even without WorPT')
     if not shutil.which('pdftotext'): pytest.skip('pdftotext is not installed')
     work_effort_doc(tmp_path, cls, work_effort_plan(years))
     log, text = compile_doc(tmp_path)
     assert not [l for l in log.splitlines() if l.startswith('!')], cls
-    if cls == 'article' and years == 5:
-        assert 'The work effort table is wider than the page' in log    # (the log wraps the rest of the line)
-        return
     assert 'Overfull \\hbox' not in log and 'worpt Warning' not in log, (cls, years)
     assert text.count('Commitment (months per year)') == 1 and 'Sum of work effort' in text and '??' not in text
     assert not outside_block(tmp_path, tmp_path / 'doc.pdf'), (cls, years)
