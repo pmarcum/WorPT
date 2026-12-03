@@ -75,6 +75,15 @@ def test_fix5_team_with_named_experts_in_anonymous_tasks():
     assert 'co-I(1), team' in out
 
 
+def test_named_tasks_show_team_alone_when_the_team_is_on_a_task():
+    """In the named task list, "team" (everyone not named on the task) already covers the named experts: the cell says
+    just "team", not "Alpha, Beta, team". A task without "team" lists its people as before."""
+    out = build(proposal([Item('G', children=[task('t', [('a', 4, 0), ('b', 2, 0), ('team', 1, 0)]), task('u', [('a', 4, 0), ('b', 2, 0)])])]),
+                ['NOTANONtasks'])['NOTANONtasks']
+    cells = re.findall(r'\\TaskTitleFormat\{[^}]*\}\{[^}]*\} & ([^&]*) & ([^\\]*)\\\\', out)
+    assert [c[1].strip() for c in cells] == ['team', 'Beta'], cells
+
+
 def test_fix6_negligible_unfunded_effort_gets_the_minor_row():
     out = build(proposal([Item('G', children=[task('t', [('a', 4, 0), ('c', 0.5, 0.5)])])]), ['NOTANONfte'])['NOTANONfte']   # 0.01 FTE
     unfunded = out.split('{\\FteUnfundedBannerText}')[1].split('{\\FteBothBannerText}')[0]

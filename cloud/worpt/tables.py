@@ -338,7 +338,7 @@ def tasks_named(c):
             out.append(jsub(jsub(cat, r'\[INSERTID\]', row['label']), r'\[INSERTTITLE\]', row['short']))
         else:
             lead = _lastname(c, row['lead']) if row['lead'] else ''
-            experts = ', '.join(_lastname(c, e) for e in row['experts'])
+            experts = TEAM if any(e['id'] == TEAM for e in row['experts']) else ', '.join(_lastname(c, e) for e in row['experts'])   # "team" is everyone
             s = jsub(task, r'\[INSERTID\]', row['label'])
             out.append(jsub(jsub(jsub(s, r'\[INSERTTITLE\]', row['short']), r'\[INSERTLEAD\]', lead), r'\[INSERTEXPERTS\]', experts))
     rows = '\n'.join(out)
