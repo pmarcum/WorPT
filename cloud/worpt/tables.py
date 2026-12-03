@@ -752,15 +752,17 @@ def planned_papers(goals):
 
 
 def with_paper_numbers(goals, papers):
-    """The goals with each paper titled "Paper N: title" (its short title too, when that starts "Paper:"), N being
-    WorPT's number for it, so every table names the papers as the papers list numbers them."""
+    """The goals with each paper titled "\\WorPTpaperTag{N}: title" (its short title too, when that starts "Paper:"), N
+    being WorPT's number for it, so every table names the papers as the papers list numbers them. worpt.sty prints the
+    tag as "Paper N" unless the document redefines it (\\renewcommand\\WorPTpaperTag[1]{P#1} gives "P1")."""
     number = {id(f['item']): f['n'] for f in papers}
     def item(it):
         kids = [item(k) for k in it.children]
         if id(it) not in number: return dataclasses.replace(it, children=kids)
         n, short = number[id(it)], PAPER.match(it.short_title or '')
-        return dataclasses.replace(it, title=f'Paper {n}: ' + PAPER.match(it.title).group(1), children=kids,
-                                   short_title=f'Paper {n}: ' + short.group(1) if short else it.short_title)
+        tag = '\\WorPTpaperTag{%d}: ' % n
+        return dataclasses.replace(it, title=tag + PAPER.match(it.title).group(1), children=kids,
+                                   short_title=tag + short.group(1) if short else it.short_title)
     return [item(g) for g in goals]
 
 

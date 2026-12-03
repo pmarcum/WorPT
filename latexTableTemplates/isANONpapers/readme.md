@@ -20,7 +20,8 @@ Each paper's description is the <i>Description</i> typed for its item in WorPT's
 are never printed). <code>\listplannedpapers</code> lists the papers in number order:
 <b>Paper 1</b> (Year 1, Q4): <i>title</i> description ...
 The schedule and task tables name each paper the same way (<i>Paper 1: title</i>), and WorPT's Plan tab shows each
-paper's number and finish beside its title.
+paper's number and finish beside its title. To save room in the tables, add <code>\renewcommand\WorPTpaperTag[1]{P#1}</code>
+after <code>\usepackage{worpt}</code>: the tables then say <i>P1: title</i>, while this list keeps <b>Paper 1</b>.
 </details>
 </td>
 </tr>

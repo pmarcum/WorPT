@@ -546,6 +546,29 @@ def test_typed_ampersand_percent_and_hash_compile_in_every_table(tmp_path):
         assert typed in flat, typed
 
 
+def test_paper_tag_prints_paper_n_or_the_documents_short_form(tmp_path):
+    """The tables name each paper \\WorPTpaperTag{N}: worpt.sty prints "Paper 1: title"; a document that sets
+    \\renewcommand\\WorPTpaperTag[1]{P#1} gets "P1: title" in every table, while the papers list keeps "Paper 1"."""
+    if not works('{aastex702}'): pytest.skip('aastex702 does not work on this machine')
+    from worpt.model import Item, Person, Proposal
+    from test_tables import task
+    goals = [Item('Science', children=[task('Paper: Deep halos', [('PI', 2, 0)], start=(1, 1), end=(1, 20)),
+                                       task('Imaging', [('PI', 2, 0)], start=(1, 1), end=(1, 30))])]
+    names = ['isANONschedule', 'isANONtasks', 'NOTANONtasks', 'isANONpapers']
+    out = build(Proposal('T', 'NASA', 1, [Person('PI', 'PI', True, last='Doe')], goals), names)
+    for short in (False, True):
+        d = tmp_path / str(short); d.mkdir(); shutil.copy(TEMPLATE_DIR / 'worpt.sty', d)
+        for name in names: (d / f'{name}.tex').write_text(out[name])
+        (d / 'doc.tex').write_text(documentclass('{aastex702}') + '\n' + paste_in('worpt') + ('\\renewcommand\\WorPTpaperTag[1]{P#1}\n' if short else '') +
+                                   '\\begin{document}\n' + '\n'.join('\\clearpage\n' + paste_in(n) for n in names) + '\n\\end{document}\n')
+        log, text = compile_doc(d)
+        assert not [l for l in log.splitlines() if l.startswith('!')], [l for l in log.splitlines() if l.startswith('!')][:3]
+        flat = ' '.join(text.split())
+        assert flat.count('P1: Deep halos' if short else 'Paper 1: Deep halos') >= 3, flat     # schedule and both task lists
+        assert ('Paper 1: Deep halos' not in flat) if short else ('P1: Deep halos' not in flat), flat
+        assert 'Paper 1 (Year 1, Q2): Deep halos' in flat, flat                                  # the papers list keeps its label
+
+
 @pytest.mark.parametrize('cls', ['article', '{aastex702}', '[twocolumn]{aastex702}', '{aastex631}', 'revtex4-2'])
 def test_planned_papers_list(cls, tmp_path):
     """\\listplannedpapers gives each paper as a paragraph: its label and finish (Paper 1 (Year 1, Q2):), the title in

@@ -288,6 +288,10 @@
   \end{tikzpicture}}}
 
 % ------------------------------------------------ planned papers
+% In the schedule, task and work-effort tables each paper is named \WorPTpaperTag{N}: title, printed "Paper 1: title".
+% \renewcommand\WorPTpaperTag[1]{P#1} (after \usepackage{worpt}) gives the shorter "P1: title" in those tables; the
+% papers list below keeps its own label (\PlannedPaperLabel).
+\newcommand\WorPTpaperTag[1]{Paper~#1}
 % The work plan's papers are its tasks and subtasks titled "Paper: title". WorPT numbers them by when they finish (the
 % quarter their timeline ends) and writes them to isANONpapers.tex, \WorPTpaper{N}{year}{quarter}{title}{description}
 % in number order; \listplannedpapers lists them: "Paper 1 (Year 2, Q3): title description" ... Settings, after

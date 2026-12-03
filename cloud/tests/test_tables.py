@@ -303,15 +303,17 @@ def test_planned_papers_are_numbered_by_when_they_finish():
 
 
 def test_every_table_names_a_paper_by_worpts_number():
-    """The schedule and task tables print each paper as "Paper N: title" with WorPT's number, whatever number was typed;
-    a short title starting "Paper:" is numbered the same way. Other items, and other items' descriptions, are untouched."""
+    """The schedule and task tables print each paper as "\\WorPTpaperTag{N}: title" (worpt.sty: "Paper N: title") with
+    WorPT's number, whatever number was typed; a short title starting "Paper:" is numbered the same way. Other items, and
+    other items' descriptions, are untouched."""
     goals = papers_plan(); goals[0].children[2].short_title = 'Paper 9: Streams (short)'
     goals[0].description = 'Not a paper: stays in the dashboard'
     out = build(Proposal('T', 'NASA', 3, [Person('PI', 'PI', True, last='Doe')], goals))
     for name in ('isANONschedule', 'isANONtasks', 'NOTANONtasks'):
         t = out[name]
-        for want in ('Paper 1: First', 'Paper 3: Halos \\& tails', 'Paper 5: Late review', 'Paper 6: Undated', 'Papers to read'):
+        for want in ('\\WorPTpaperTag{1}: First', '\\WorPTpaperTag{3}: Halos \\& tails', '\\WorPTpaperTag{5}: Late review',
+                     '\\WorPTpaperTag{6}: Undated', 'Papers to read'):
             assert want in t, (name, want)
-        assert 'Paper 7' not in t and 'Paper 2: First' not in t and 'paper:Halos' not in t, name
-    assert 'Paper 4: Streams (short)' in out['isANONschedule']
+        assert 'Paper 7' not in t and 'Paper 1:' not in t and 'WorPTpaperTag{2}: First' not in t and 'paper:Halos' not in t, name
+    assert '\\WorPTpaperTag{4}: Streams (short)' in out['isANONschedule']
     assert not any('stays in the dashboard' in out[n] for n in TABLES)
