@@ -85,7 +85,7 @@ def test_named_tasks_show_team_alone_when_the_team_is_on_a_task():
 
 
 def test_fix6_negligible_unfunded_effort_gets_the_minor_row():
-    out = build(proposal([Item('G', children=[task('t', [('a', 4, 0), ('c', 0.5, 0.5)])])]), ['NOTANONfte'])['NOTANONfte']   # 0.01 FTE
+    out = build(proposal([Item('G', children=[task('t', [('a', 4, 0), ('c', 0.5, 0)])])]), ['NOTANONfte'])['NOTANONfte']   # 0.01 FTE
     unfunded = out.split('{\\FteUnfundedBannerText}')[1].split('{\\FteBothBannerText}')[0]
     assert 'Gamma' in unfunded and 'minor' in unfunded
 
@@ -116,7 +116,7 @@ def team_rows(tex):
 def test_schedule_marks_who_leads_and_who_works_on_each_task():
     m = [person('a', 'PI', 'Alpha'), person('b', 'co-I(1)', 'Beta'), person('c', 'coll(1)', 'Gamma'),
          person('d', 'coll(2)', 'Delta', us=False), person('e', 'co-I(2)', 'Epsilon')]
-    goals = [Item('G', children=[task('t1', [('b', 4, 0), ('a', 2, 1), ('c', 1, 0)]),     # lead; some of a's weeks unfunded; c a collaborator
+    goals = [Item('G', children=[task('t1', [('b', 4, 0), ('a', 1, 1), ('c', 1, 0)]),     # lead; some of a's weeks unfunded; c a collaborator
                                  task('t2', [('a', 3, 0), ('team', 1, 0)]),                 # team: everyone not named
                                  task('t3', [('d', 2, 0), ('e', 1, 0)])])]                  # an international lead
     tex = build(proposal(goals, m), ['isANONschedule'])['isANONschedule']
@@ -132,7 +132,7 @@ def test_schedule_marks_who_leads_and_who_works_on_each_task():
 
 def test_schedule_foot_gives_each_members_funded_and_unfunded_fte():
     m = [person('a', 'PI', 'Alpha'), person('c', 'coll(1)', 'Gamma')]
-    tex = build(proposal([Item('G', children=[task('t', [('a', 26, 13), ('c', 52, 0)])])], m), ['isANONschedule'])['isANONschedule']
+    tex = build(proposal([Item('G', children=[task('t', [('a', 13, 13), ('c', 52, 0)])])], m), ['isANONschedule'])['isANONschedule']
     funded = tex.split('\\TeamFundedFteLabel')[-1].split('\\\\')[0]          # the foot rows (the labels are defined above them too)
     unfunded = tex.split('\\TeamUnfundedFteLabel')[-1].split('\\\\')[0]
     ids = re.findall(r'\\rotatebox\{90\}\{\\\w+Team\{([^}]*)\}\}', tex)
@@ -174,7 +174,7 @@ def test_work_effort_months_come_from_the_ftes_and_add_up():
     months at all is \\ZeroMonths; roles as NASA names them, with WorPT's numbers; the team in the tables' order."""
     members = [person('c', 'coll(1)', 'Gamma', us=False, other_months=[0.25]), person('b', 'co-I(1)', 'Beta'),
                person('a', 'PI', 'Alpha', other_months=[1, 2])]
-    goals = [Item('Goal', children=[task('T1', [('a', 26, 0), ('b', 13, 13), ('c', 5.2, 0)], start=(1, 1), end=(1, 52))])]
+    goals = [Item('Goal', children=[task('T1', [('a', 26, 0), ('b', 0, 13), ('c', 5.2, 0)], start=(1, 1), end=(1, 52))])]
     t = build(proposal(goals, members, n_years=2), ['NOTANONworkEffort'])['NOTANONworkEffort']
     rows = {m.group(1): m.group(2) for m in re.finditer(r'\\NameFormat\{\\WorPTunlessMeasuring\{[A-Z] +(\w+)\}\} & \\RoleFormat\{([^}]*)\}', t)}
     assert list(rows) == ['Alpha', 'Beta', 'Gamma'] and rows == {'Alpha': 'PI', 'Beta': 'Co-I 1', 'Gamma': 'collab 1'}

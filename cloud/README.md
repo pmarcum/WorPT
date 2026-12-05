@@ -14,6 +14,7 @@ Turns the weeks assigned on work-plan items into FTE:
   to its timeline's weeks in each year. The schedule table shows them in month columns under quarter labels.
 - Person FTE per year = weeks / 52, rounded to the nearest 0.01 below 0.1 FTE, otherwise to the
   nearest 0.05 (or the person's own FTE accuracy).
+- An assignment's weeks are its funded weeks; its unfunded weeks come on top (total = weeks + unfunded).
 - Funded = rounded total − rounded unfunded; all-years figures are sums of the rounded yearly values.
 - `team` gives its weeks to every team member not named on the item.
 - Collaborators (a `coll…` role, or anyone at a non-US institution) are always 100% unfunded.

@@ -10,7 +10,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import pytest
 from worpt_server import create_app
 from worpt.tables import build, TABLES, numbered_roles
-from worpt.store import role_label
+from worpt.store import role_label, is_collaborator
+from worpt.effort import from_total
 from test_parity_tables import load, CASES
 
 KEY, READ = 'k' * 24, 'r' * 24
@@ -282,6 +283,43 @@ def test_an_older_database_is_brought_up_to_date(tmp_path):
     with sqlite3.connect(db) as c: assert 'start_q' not in {r[1] for r in c.execute('PRAGMA table_info(items)')}
 
 
+def test_weeks_kept_as_all_the_weeks_become_funded_weeks_once(tmp_path):
+    """Before December 2026 an assignment's weeks were all its weeks, unfunded ones among them. At startup the server
+    converts them once to funded weeks with unfunded ones on top, keeping every total (a collaborator's weeks stay in the
+    weeks box, all unfunded); the tables are unchanged, Undo cannot reach back past it, and a later restart leaves the
+    weeks alone. A snapshot saved the old way is converted when it is restored."""
+    import sqlite3
+    db = tmp_path / 'w.db'
+    app = create_app(str(db), KEY, READ)
+    ann = Api(app.test_client(), 'ann@x.org', 'core')
+    p = {n: ann.ok('post', '/api/people', dict(first=n, last=n + 'son', email=f'{n}@x.org', us=n != 'Gus'))['person'] for n in ('Ann', 'Bob', 'Gus')}
+    pid = ann.ok('post', '/api/proposals', dict(title='Old way', n_years=1, leads=[dict(person_id=p['Ann']['id'], role='PI')]))['proposal']['id']
+    bob = ann.ok('post', f'/api/proposals/{pid}/members', dict(person_id=p['Bob']['id'], role='co-I'))['member']
+    gus = ann.ok('post', f'/api/proposals/{pid}/members', dict(person_id=p['Gus']['id'], role='collaborator'))['member']
+    goal = ann.ok('post', f'/api/proposals/{pid}/items', dict(title='Goal'))['item']
+    task = timed(ann, ann.ok('post', f'/api/proposals/{pid}/items', dict(title='Task', parent_id=goal['id']))['item'])
+    old = {bob['id']: (8, 2), gus['id']: (4, 4)}                                # as typed before: 8 weeks of which 2 unfunded
+    for mid, (w, u) in old.items(): ann.ok('post', f"/api/items/{task['id']}/assignments", dict(member_id=mid, weeks=w, unfunded=u))
+    snap = ann.ok('post', f'/api/proposals/{pid}/snapshots', dict(name='old way'))['snapshot']
+    with sqlite3.connect(db) as c:                                              # as a server from before December 2026 left them
+        for mid, (w, u) in old.items(): c.execute('UPDATE assignments SET weeks = ?, unfunded = ? WHERE member_id = ?', (w, u, mid))
+        data = json.loads(c.execute('SELECT data FROM snapshots WHERE id = ?', (snap['id'],)).fetchone()[0]); data.pop('weeks_are')
+        c.execute('UPDATE snapshots SET data = ? WHERE id = ?', (json.dumps(data), snap['id']))
+        c.execute("DELETE FROM upgrades WHERE name = 'funded_weeks'")
+    ann = Api(create_app(str(db), KEY, READ).test_client(), 'ann@x.org', 'core')
+    work = lambda: {a['member_id']: (a['weeks'], a['unfunded']) for a in ann.ok('get', f'/api/proposals/{pid}')['assignments']}
+    assert work() == {bob['id']: (6, 2), gus['id']: (4, 0)}
+    people = ann.ok('get', f'/api/proposals/{pid}')['computed']['people']
+    assert people[str(bob['id'])]['total'] == [0.15, 0.04, 0.11] and people[str(gus['id'])]['total'] == [0.08, 0.08, 0.0]   # 8 weeks; 4, all unfunded
+    ann.no('post', f'/api/proposals/{pid}/undo', code='nothing')
+    Api(create_app(str(db), KEY, READ).test_client(), 'ann@x.org', 'core')    # a later restart changes nothing
+    assert work() == {bob['id']: (6, 2), gus['id']: (4, 0)}
+    a = next(x for x in ann.ok('get', f'/api/proposals/{pid}')['assignments'] if x['member_id'] == bob['id'])
+    ann.ok('patch', f"/api/assignments/{a['id']}", dict(version=a['version'], weeks=1))
+    ann.ok('post', f"/api/snapshots/{snap['id']}/restore")
+    assert work() == {bob['id']: (6, 2), gus['id']: (4, 0)}
+
+
 def test_older_labels_are_shortened_when_the_server_starts(tmp_path):
     """Labels made before November 9, 2026 ("postdoc 1", "grad 1"...) become the short ones ("pd 1", "gst 1") at startup,
     and the people keep their tasks (assignments point to the member, not the label)."""
@@ -508,6 +546,7 @@ def test_budget_lines(team):
 def store_fixture(api, folder):
     """Enter a parity fixture through the API, the way the dashboard would."""
     d = json.loads((folder / 'proposal.json').read_text())
+    coll = {t['id'] for t in d['team'] if is_collaborator(t['role'], t['us'])}
     people = [api.ok('post', '/api/people', {k: t[k] for k in ('first', 'middle', 'last', 'prefix', 'suffix', 'institution', 'position', 'us')})['person']
               for t in d['team']]
     member = lambda t, p: dict(person_id=p['id'], short_id=t['id'], role=t['role'], fte_accuracy=t['fte_accuracy'],
@@ -529,7 +568,8 @@ def store_fixture(api, folder):
                                                                    end_year=ey, end_week=eq and eq * 13))
             for a in t['assignments']:
                 who = dict(is_team=True) if a['person'] == 'team' else dict(member_id=ids[a['person']])
-                api.ok('post', f"/api/items/{task['id']}/assignments", dict(who, weeks=a['weeks'], unfunded=a['unfunded'], is_lead=a['lead']))
+                w, u = from_total(a['weeks'], a['unfunded'], a['person'] in coll)            # the Sheet kept weeks as all the weeks
+                api.ok('post', f"/api/items/{task['id']}/assignments", dict(who, weeks=w, unfunded=u, is_lead=a['lead']))
     for n in d['nonlabor']:
         api.ok('post', f'/api/proposals/{pid}/nonlabor', dict(item=n['item'], amounts=n['amounts']))
     return pid

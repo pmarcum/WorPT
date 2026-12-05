@@ -835,14 +835,14 @@ function tree() {
 function leafOrder() { return tree().filter(n => n.depth > 0 && !n.kids).map(n => n.item); }
 const labelOf = id => (S.P.computed.items[id] || {}).label || '';
 const memberById = id => S.P.members.find(m => m.id === id);
-function itemWeeks(id) {          // weeks on an item and everything under it ("team" counts once per person it covers)
+function itemWeeks(id) {          // weeks, funded and unfunded, on an item and everything under it ("team" counts once per person it covers)
   const P = S.P, below = new Set([id]);
   let grew = true;
   while (grew) { grew = false; P.items.forEach(i => { if (below.has(i.parent_id) && !below.has(i.id)) { below.add(i.id); grew = true; } }); }
   let w = 0;
   P.items.filter(i => below.has(i.id)).forEach(i => {
     const work = P.assignments.filter(a => a.item_id === i.id), named = new Set(work.filter(a => !a.is_team).map(a => a.member_id));
-    work.forEach(a => { w += (+a.weeks || 0) * (a.is_team ? P.members.filter(m => !named.has(m.id)).length : 1); });
+    work.forEach(a => { w += ((+a.weeks || 0) + (+a.unfunded || 0)) * (a.is_team ? P.members.filter(m => !named.has(m.id)).length : 1); });
   });
   return w;
 }
@@ -910,7 +910,7 @@ function viewPlan() {
     '<span class="muted mono" style="font-size:10px">' + +pxw.toFixed(1) + ' px/week</span></div>';
   const iss = planIssues(nodes), tip = list => ' title="' + esc(list.join('\n')) + '"';
   const head = '<div class="sg-head" style="' + tmpl + '"><div class="sg-ctl pin"' + pin(-2) + '>' + zoomer + toggle + '<span class="sg-h">Task categories, tasks and subtasks</span></div>' +
-    (cols ? P.members.map((m, i) => '<span class="sg-h c pin' + (iss.person[m.short_id] ? ' bad' : '') + '"' + pin(i, 3 + P.members.length - i) + tip([personName(m)].concat(iss.person[m.short_id] || [])) + '><span class="who" style="height:' + whoH + 'px"><i>' + esc(shortName(m)) + '</i></span><b>' + esc(m.short_id) + '</b><br>weeks</span>').join('') : '') +
+    (cols ? P.members.map((m, i) => '<span class="sg-h c pin' + (iss.person[m.short_id] ? ' bad' : '') + '"' + pin(i, 3 + P.members.length - i) + tip([personName(m)].concat(iss.person[m.short_id] || [])) + '><span class="who" style="height:' + whoH + 'px"><i>' + esc(shortName(m)) + '</i></span><b>' + esc(m.short_id) + '</b><br>' + (isColl(m) ? 'weeks' : 'funded') + '</span>').join('') : '') +
     '<span class="sg-h c ftehead pin"' + pin(F, 2) + ' title="Each row\'s total effort, in FTE (funded and unfunded), as in the tables: a task\'s own; a task with subtasks adds up theirs (in italics), a task category its tasks\' (in bold). Hover a figure for its funded and unfunded parts.">' +
       (cols ? '<span class="who" style="height:' + whoH + 'px"></span>' : '') + '<b>FTE</b><br>total</span>' +
     '<div class="tl" style="grid-template-columns:repeat(' + NQ + ',minmax(0,1fr))">' +
@@ -927,8 +927,8 @@ function viewPlan() {
     else { const c = P.computed.items[it.id] || {}; s = c.start ? wIndex(c.start[0], c.start[1]) : null; e = c.end ? wIndex(c.end[0], c.end[1]) : null; }
     const kind = d === 0 ? 'cat' : leaf ? (d === 2 ? 'leaf sub' : 'leaf') + (S.barSel === it.id ? ' picked' : '') : 'parent';
     const chips = work.map(a => {
-      const m = a.is_team ? null : memberById(a.member_id), u = m && isColl(m) ? 'all' : Math.min(+a.unfunded || 0, +a.weeks || 0);
-      return (a.is_team ? 'team' : (m || {}).short_id) + (a.is_lead ? '★' : '') + ' ' + wk(a.weeks) + 'w' + (u === 'all' ? ' (all unf.)' : u > 0 ? ' (' + wk(u) + ' unf.)' : '');
+      const m = a.is_team ? null : memberById(a.member_id), u = m && isColl(m) ? 'all' : +a.unfunded || 0;   // unfunded weeks come on top
+      return (a.is_team ? 'team' : (m || {}).short_id) + (a.is_lead ? '★' : '') + ' ' + wk(a.weeks) + 'w' + (u === 'all' ? ' (all unf.)' : u > 0 ? ' + ' + wk(u) + 'w unf.' : '');
     }).join(' · ');
     const bar = s == null || e == null ? '' : '<span class="bar ' + kind + '" title="' + ywText(s) + ' – ' + ywText(e) + '" style="left:calc(' + (Math.min(s, NW - 1) / NW * 100) + '% + 1px);width:calc(' + ((Math.min(e, NW - 1) - Math.min(s, NW - 1) + 1) / NW * 100) + '% - 2px)">' + (!cols && leaf ? esc(chips) : '') + '</span>';
     const colCells = !cols ? '' : P.members.map((m, i) => {
@@ -983,25 +983,25 @@ function planIssues(nodes) {
       out.strips.push({ a, b: Math.min(b, NW - 1), t });
       leaves.forEach(x => {
         const s = wIndex(x.item.start_year, x.item.start_week), e = wIndex(x.item.end_year, x.item.end_week);
-        if (s == null || e == null || e < a || s > b || !(weeksFor(x.item.id, m.id) > 0)) return;
+        if (s == null || e == null || e < a || s > b || !(weeksFor(x.item.id, m.id, 'total') > 0)) return;
         add(out.cell, x.item.id + ':' + k.item, t); add(out.row, x.item.id, t);
       });
     });
   });
   return out;
 }
-function weeksFor(itemId, memberId, field) {   // a member's weeks (or field 'unfunded') on everything under an item, "team" included
-  const P = S.P, below = new Set([itemId]), f = field || 'weeks';
+function weeksFor(itemId, memberId, field) {   // a member's funded weeks (field 'unfunded': unfunded; 'total': both) under an item, "team" included
+  const P = S.P, below = new Set([itemId]), f = field || 'weeks', of = a => f === 'total' ? (+a.weeks || 0) + (+a.unfunded || 0) : +a[f] || 0;
   let grew = true;
   while (grew) { grew = false; P.items.forEach(i => { if (below.has(i.parent_id) && !below.has(i.id)) { below.add(i.id); grew = true; } }); }
   return P.assignments.filter(a => below.has(a.item_id)).reduce((w, a) => {
-    if (!a.is_team) return w + (a.member_id === memberId ? +a[f] || 0 : 0);
+    if (!a.is_team) return w + (a.member_id === memberId ? of(a) : 0);
     const named = P.assignments.some(x => x.item_id === a.item_id && !x.is_team && x.member_id === memberId);
-    return w + (named ? 0 : +a[f] || 0);
+    return w + (named ? 0 : of(a));
   }, 0);
 }
-// the unfunded part, as the server counts it: a collaborator's weeks are all unfunded
-const unfundedFor = (itemId, m) => isColl(m) ? weeksFor(itemId, m.id) : Math.min(weeksFor(itemId, m.id, 'unfunded'), weeksFor(itemId, m.id));
+// the unfunded weeks, as the server counts them: on top of the funded weeks; a collaborator's weeks are all unfunded
+const unfundedFor = (itemId, m) => isColl(m) ? weeksFor(itemId, m.id, 'total') : weeksFor(itemId, m.id, 'unfunded');
 const unfTag = (u, all) => all ? '<span class="unf">all u</span>' : u > 0 ? '<span class="unf">' + wk(u) + 'u</span>' : '';
 
 function viewItem(n, nodes) {
@@ -1057,7 +1057,7 @@ function viewItem(n, nodes) {
   }).join('');
   const addable = P.members.filter(m => !named.has(m.id)).map(m => '<option value="m' + m.id + '">' + esc(personName(m) + ' (' + idRole(m) + ')') + '</option>').join('') +
     (work.some(a => a.is_team) ? '' : '<option value="team">Everyone not named (team)</option>');
-  return html + '<div><div class="pgrid head"><span>Person</span><span>Task lead</span><span>Weeks (total)' + info(HELP.weeks) + '</span><span>of which unfunded' + info(HELP.unfunded) + '</span><span></span></div>' + rows +
+  return html + '<div><div class="pgrid head"><span>Person</span><span>Task lead</span><span>Funded weeks' + info(HELP.weeks) + '</span><span>Unfunded weeks' + info(HELP.unfunded) + '</span><span></span></div>' + rows +
     (!P.members.length ? '<p class="hint prow">The team is empty. Add people on the Team tab first; then they can be put on tasks here. <button type="button" class="btn" data-tab="team">Go to the Team tab</button></p>'
       : addable ? '<label class="row prow" style="gap:8px"><span class="muted">Add a person</span><select data-act="assign" style="flex:1;max-width:340px"><option value="">Choose a team member…</option>' + addable + '</select></label>'
       : '<p class="hint prow">Everyone on the team is already on this ' + (d === 2 ? 'subtask' : 'task') + '. To put someone else on it, first add them to the team. <button type="button" class="btn" data-tab="team">Go to the Team tab</button></p>') +
@@ -1074,8 +1074,8 @@ const HELP = {
   description: 'For your team only: it shows when you hover over the title in the plan (a dotted underline marks titles that have one), and is never printed in the tables. ' +
     'The one exception is a paper (an item titled "Paper: title"): its description is printed after its title in the list of planned papers (\\listplannedpapers). It is LaTeX, like the titles.',
   timeline: 'Or drag its bar on the calendar (click the bar and press Delete to remove it). A year has 52 weeks: Q1 is weeks 1–13, Q2 14–26, Q3 27–39, Q4 40–52.',
-  get weeks() { return 'Each person\'s total effort on this item, in weeks. The green figure beside it is that effort in FTE, counted over the whole item (weeks ÷ ' + ((S.P && S.P.proposal.weeks_per_fte) || 52) + '), updated as you type; the panel below the calendar shows how it lands in each year once saved.'; },
-  unfunded: 'The part of the weeks not paid by this proposal. For example, 1.5 weeks with 0.5 unfunded is 1.0 week funded plus 0.5 week unfunded. A collaborator\'s weeks are all unfunded.'
+  get weeks() { return 'Each person\'s effort on this item paid by this proposal, in weeks (a collaborator\'s weeks are all unfunded). The green figure beside it is those weeks in FTE, counted over the whole item (weeks ÷ ' + ((S.P && S.P.proposal.weeks_per_fte) || 52) + '), updated as you type; the panel below the calendar shows how it lands in each year once saved.'; },
+  unfunded: 'Effort on this item not paid by this proposal, in weeks, on top of the funded weeks: 1.0 funded week and 0.5 unfunded week is 1.5 weeks of effort in all. A collaborator\'s weeks are all unfunded.'
 };
 const info = text => '<span class="info" tabindex="0" title="' + esc(text) + '" aria-label="' + esc(text) + '" role="note">ⓘ</span>';
 // A row's total FTE on the plan, from the server's figures (the tables' own): total, and in its hover funded and unfunded
@@ -1171,7 +1171,7 @@ function planRoles(m) {
   order.forEach(it => {
     const work = P.assignments.filter(a => a.item_id === it.id);
     const mine = work.find(a => !a.is_team && a.member_id === m.id), team = work.find(a => a.is_team);
-    const entry = a => ({ label: labelOf(it.id), title: it.title, weeks: +a.weeks || 0, span: it.start_year ? span([it.start_year, it.start_week], [it.end_year, it.end_week]) : 'no timeline yet', team: a.is_team });
+    const entry = a => ({ label: labelOf(it.id), title: it.title, weeks: (+a.weeks || 0) + (+a.unfunded || 0), span: it.start_year ? span([it.start_year, it.start_week], [it.end_year, it.end_week]) : 'no timeline yet', team: a.is_team });
     if (mine) (mine.is_lead ? lead : support).push(entry(mine));
     else if (team) support.push(entry(team));
   });
@@ -1520,10 +1520,11 @@ function wire() {
     tl.onpointerup = tl.onpointercancel = endDrag;
   });
   // a weeks cell: typing a number assigns the person (the first person on a task becomes its task lead); emptying it, or 0, takes them off
+  // (unless they have unfunded weeks there: then only their funded weeks become 0)
   app.querySelectorAll('input[data-cell]').forEach(el => el.onchange = () => attempt(async () => {
     const [iid, mid] = el.dataset.cell.split(':').map(Number), v = num(el.value) || 0;
     const a = S.P.assignments.find(x => x.item_id === iid && !x.is_team && x.member_id === mid);
-    if (a && v > 0) return change('updateAssignment', a.id, { version: a.version, weeks: v });
+    if (a && (v > 0 || +a.unfunded > 0)) return change('updateAssignment', a.id, { version: a.version, weeks: v });
     if (a) return change('deleteAssignment', a.id);
     if (v > 0) return change('addAssignment', iid, { member_id: mid, weeks: v, is_lead: !S.P.assignments.some(x => x.item_id === iid && x.is_lead) });
   }));

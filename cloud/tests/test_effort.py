@@ -7,7 +7,7 @@ differs from the Sheet version.
 import json, pathlib, sys
 import numpy as np, pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-from worpt.effort import Member, Assignment, Item, compute, mround, letters, label_tree, WEEKS_PER_QUARTER
+from worpt.effort import Member, Assignment, Item, compute, mround, letters, label_tree, from_total, WEEKS_PER_QUARTER
 
 Qs = lambda y, q: (y, (q - 1) * WEEKS_PER_QUARTER + 1)    # timelines are in weeks; these tests (and the Sheet) think in quarters:
 Qe = lambda y, q: (y, q * WEEKS_PER_QUARTER)              # quarter q is weeks 13q-12 to 13q
@@ -18,8 +18,9 @@ FIXTURE = pathlib.Path(__file__).parent / 'fixtures' / 'demo2023.json'
 def load_demo():
     d = json.loads(FIXTURE.read_text())
     members = [Member(p['id'], p['role'], p['us'], p['fte_accuracy']) for p in d['team']]
+    coll = {m.id: m.collaborator for m in members}                     # the Sheet kept weeks as all the weeks
     goals = [Item(g['title'], children=[Item(t['title'], start=Qs(*t['start']), end=Qe(*t['end']),
-             assignments=[Assignment(a['person'], a['weeks'], a['unfunded'], a['lead']) for a in t['assignments']])
+             assignments=[Assignment(a['person'], *from_total(a['weeks'], a['unfunded'], coll.get(a['person'], False)), a['lead']) for a in t['assignments']])
              for t in g['tasks']]) for g in d['goals']]
     return d, members, goals, compute(members, goals, d['n_years'], d['weeks_per_fte'])
 
@@ -109,7 +110,7 @@ def test_collaborator_listed_first_is_still_unfunded():
 
 
 def test_partly_unfunded_funded_person():
-    r = one_task([Member('a')], [Assignment('a', 10.4, unfunded=5.2, lead=True)])
+    r = one_task([Member('a')], [Assignment('a', 5.2, unfunded=5.2, lead=True)])        # 5.2 funded weeks and 5.2 unfunded on top
     np.testing.assert_allclose(r['person_year'][0, 0], [0.20, 0.10, 0.10])
 
 
@@ -159,9 +160,16 @@ def test_incomplete_items_are_reported_not_dropped():
     assert r['leaf_labels'] == ['A1', 'A2', 'A3']                     # every item is still there
 
 
-def test_unfunded_above_weeks_warns_but_is_not_blocked():
-    r = one_task([Member('a')], [Assignment('a', 2, unfunded=3, lead=True)])
-    assert [c.level for c in r['checks']] == ['warn']
+def test_unfunded_weeks_come_on_top_of_funded_ones():
+    """More unfunded weeks than funded ones is fine: they are added, not taken out of the funded weeks."""
+    r = one_task([Member('a')], [Assignment('a', 2.6, unfunded=7.8, lead=True)])
+    assert r['checks'] == [] and r['weeks'][0, 0] == pytest.approx(10.4)
+    np.testing.assert_allclose(r['person_year'][0, 0], [0.20, 0.15, 0.05])
+
+
+def test_weeks_kept_as_all_the_weeks_convert_to_funded_ones():
+    assert from_total(8, 2, False) == (6, 2) and from_total(4, 4, False) == (0, 4) and from_total(2, 3, False) == (0, 2)
+    assert from_total(4, 4, True) == (4, 0)                              # a collaborator's weeks are all unfunded anyway
 
 
 def test_years_split_by_the_weeks_of_the_timeline():

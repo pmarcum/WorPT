@@ -6,6 +6,7 @@ Rules (see the WorPT design decisions):
     proportion to its timeline's weeks that fall in each year.
   * Person FTE per year = weeks that year / weeks_per_fte, rounded to a step: 0.01 below 0.1 FTE,
     otherwise the person's FTE accuracy (default 0.05); rounding='nearest' (default) or 'up'.
+  * An assignment's weeks are its funded weeks; its unfunded weeks come on top (total = weeks + unfunded).
   * Funded = rounded total - rounded unfunded. All-years figures are sums of rounded yearly values.
   * "team" gives its weeks to every team member not named on that item.
   * Collaborators (role "coll..." or a non-US institution) are always 100% unfunded.
@@ -50,8 +51,8 @@ class Member:
 @dataclass
 class Assignment:
     person: str          # a member id, or "team"
-    weeks: float = 0.0
-    unfunded: float = 0.0
+    weeks: float = 0.0   # funded weeks (a collaborator's are unfunded all the same)
+    unfunded: float = 0.0   # unfunded weeks, on top of the funded ones
     lead: bool = False
 
 
@@ -73,6 +74,15 @@ class Check:
     message: str
     person: str = None   # the member id the check is about, when it is about one person
     weeks: list = None   # the stretches of weeks it is about, [first, last] counted from 0 over the project
+
+
+def from_total(weeks, unfunded, collaborator):
+    """An assignment kept the old way, weeks being all the weeks with the unfunded ones among them (before December 2026,
+    and in the Google Sheet version), as (funded weeks, unfunded weeks). A collaborator's weeks are all unfunded whichever
+    box they are in, so they stay in the weeks box. Totals are kept; unfunded weeks above the weeks are cut to the weeks."""
+    if collaborator: return float(weeks), 0.0
+    u = min(float(unfunded), float(weeks))
+    return float(weeks) - u, u
 
 
 def mround(x, step, mode='nearest'):
@@ -132,16 +142,15 @@ def compute(members, goals, n_years, weeks_per_fte=52, rounding='nearest'):
     for li, (lab, it) in enumerate(leaves):
         named = {a.person for a in it.assignments if a.person.lower() != TEAM}
         if not any(a.lead for a in it.assignments): checks.append(Check('fix', lab, 'has no task lead'))
-        if not it.assignments or not any(a.weeks for a in it.assignments): checks.append(Check('fix', lab, 'has no weeks assigned'))
+        if not it.assignments or not any(a.weeks or a.unfunded for a in it.assignments): checks.append(Check('fix', lab, 'has no weeks assigned'))
         for a in it.assignments:
-            if a.unfunded > a.weeks: checks.append(Check('warn', lab, f'{a.person}: unfunded weeks ({a.unfunded:g}) exceed weeks ({a.weeks:g})', a.person))
             if a.person.lower() == TEAM:
                 who = [pidx[p] for p in ids if p not in named]
             elif a.person in pidx:
                 who = [pidx[a.person]]
             else:
                 checks.append(Check('fix', lab, f'"{a.person}" is not on the team; their weeks are not counted')); continue
-            rows += who; cols += [li] * len(who); wk += [a.weeks] * len(who); uf += [a.unfunded] * len(who)
+            rows += who; cols += [li] * len(who); wk += [a.weeks + a.unfunded] * len(who); uf += [a.unfunded] * len(who)
     W, U = np.zeros((len(members), len(leaves))), np.zeros((len(members), len(leaves)))
     rows, cols, wk, uf = np.array(rows, int), np.array(cols, int), np.array(wk, float), np.array(uf, float)
     np.add.at(W, (rows, cols), wk)

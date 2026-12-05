@@ -196,11 +196,11 @@ def prepare(p):
             for a in it.assignments:
                 if a.person.lower() == TEAM:
                     unnamed = [m for m in M if m.id not in named]
-                    e = dict(id=TEAM, weeks=a.weeks, unnamed=unnamed,
+                    e = dict(id=TEAM, weeks=a.weeks + a.unfunded, unnamed=unnamed,
                              international=any(not u.us for u in unnamed),
                              unfunded=any(r['unfunded_weeks'][mi[u.id], k] > 0 for u in unnamed))
                 elif a.person in mi:
-                    e = dict(id=a.person, weeks=a.weeks, international=not M[mi[a.person]].us,
+                    e = dict(id=a.person, weeks=a.weeks + a.unfunded, international=not M[mi[a.person]].us,
                              unfunded=r['unfunded_weeks'][mi[a.person], k] > 0)
                 else:
                     continue                                   # reported by the engine's checks

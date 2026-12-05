@@ -22,7 +22,7 @@ Who may do what (agreed 5 November 2026):
 import contextlib, datetime, json, re, secrets, sqlite3
 from .tables import numbered_roles
 from .model import Person, Assignment, Item, Proposal, TravelCosts, NonlaborItem
-from .effort import WEEKS_PER_YEAR, WEEKS_PER_QUARTER
+from .effort import WEEKS_PER_YEAR, WEEKS_PER_QUARTER, from_total
 
 SCHEMA = """
 PRAGMA foreign_keys = ON;
@@ -131,6 +131,11 @@ NUMBERED_ROLES = {'co-i': 'co-I', 'coi': 'co-I', 'co-investigator': 'co-I', 'col
 SINGLE_ROLES = {'pi': 'PI', 'sci-pi': 'Sci-PI', 'admin-pi': 'Admin-PI'}          # one person each, no number
 
 
+def is_collaborator(role, us):
+    """A collaborator: a coll... role, or anyone at a non-US institution (always unfunded, as in the effort engine)."""
+    return (not us) or (role or '').strip().lower().startswith('coll')
+
+
 def canonical_role(text):
     """'co-I', 'Co-I(3)', 'collaborator' -> 'co-I(0)', 'coll(0)' (the number is set by Store.renumber_roles); 'pi' -> 'PI';
     any other role as typed."""
@@ -197,7 +202,7 @@ class Store:
                 self.renumber_roles(db, User('worpt-server', 'admin'), pid)
             db.execute('CREATE INDEX IF NOT EXISTS history_step ON history (step)')
             # one-time changes to what is stored, each made once (a later edit that looks the same is left alone)
-            for name, upgrade in (('summary_names', self.drop_summary_names),):
+            for name, upgrade in (('summary_names', self.drop_summary_names), ('funded_weeks', self.weeks_to_funded)):
                 if not db.execute('SELECT 1 FROM upgrades WHERE name = ?', (name,)).fetchone():
                     upgrade(db); db.execute('INSERT INTO upgrades (name, done_at) VALUES (?, ?)', (name, now()))
             for tbl in ID_TABLES:                   # the highest number each kind of row has ever had, deleted rows included
@@ -493,6 +498,19 @@ class Store:
             return {'deleted': p['title']}
 
     # ------------------------------------------------ team members
+    def weeks_to_funded(self, db):
+        """Before December 2026 an assignment's weeks were all its weeks, with its unfunded weeks among them; since then they
+        are its funded weeks, with the unfunded weeks on top. Convert every work plan once, frozen ones too, so each person's
+        total, funded and unfunded effort, and so every table, stay as they were. Undo cannot reach back past this: the
+        steps before it were kept the old way."""
+        rows = self.all(db, 'SELECT a.id, a.weeks, a.unfunded, a.is_team, m.role, p.us FROM assignments a '
+                            'LEFT JOIN members m ON m.id = a.member_id LEFT JOIN people p ON p.id = m.person_id')
+        for r in rows:
+            w, u = from_total(r['weeks'], r['unfunded'], not r['is_team'] and is_collaborator(r['role'], r['us']))
+            if (w, u) != (r['weeks'], r['unfunded']):
+                db.execute('UPDATE assignments SET weeks = ?, unfunded = ?, version = version + 1 WHERE id = ?', (w, u, r['id']))
+        db.execute("UPDATE steps SET state = 'dead' WHERE state IN ('done', 'undone')")
+
     def drop_summary_names(self, db):
         """Team summaries drafted before November 2026 started with the person's name ("Dr. Doe will lead ..."), which the
         team summaries table already puts in front of them ("Dr. Jane Q. Doe, PI, Dr. Doe will lead ..."). Take that name
@@ -855,6 +873,7 @@ class Store:
         before something drastic) or 'named' (saved by someone). Automatic ones older than AUTO_SNAPSHOT_DAYS are removed."""
         data = self.export(db, proposal_id)
         if data['proposal'] is None: return None
+        data['weeks_are'] = 'funded'                    # snapshots saved before December 2026 kept weeks as all the weeks
         cur = db.execute('INSERT INTO snapshots (proposal_id, at, user, kind, name, data) VALUES (?,?,?,?,?,?)',
                          (proposal_id, now(), user.email, kind, name, json.dumps(data)))
         cutoff = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=AUTO_SNAPSHOT_DAYS)).isoformat(timespec='seconds')
@@ -898,6 +917,10 @@ class Store:
             if not user.admin and not any(me and m['person_id'] == me['id'] and m['is_lead'] for m in data['members']):
                 raise WorptError('That snapshot is from before you were a full editor of this work plan, so restoring it would take '
                                  'away your access. Ask another full editor or an admin to restore it.', 'refused')
+            if data.get('weeks_are') != 'funded':                         # saved when weeks were all the weeks
+                coll = {m['id']: is_collaborator(m['role'], m['us']) for m in data['members']}
+                for a in data['assignments']:
+                    a['weeks'], a['unfunded'] = from_total(a['weeks'], a['unfunded'], not a['is_team'] and coll.get(a['member_id'], False))
             self.snapshot(db, user, pid, 'before', f'Before restoring the snapshot of {s["at"]}')
             p, cur = data['proposal'], self.one(db, 'SELECT * FROM proposals WHERE id = ?', pid)
             settings = dict(title=p['title'], program=p['program'], n_years=p['n_years'], rounding=p['rounding'], travel=p['travel'])
