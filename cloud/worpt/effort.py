@@ -7,7 +7,8 @@ Rules (see the WorPT design decisions):
   * Person FTE per year = weeks that year / weeks_per_fte, rounded to a step: 0.01 below 0.1 FTE,
     otherwise the person's FTE accuracy (default 0.05); rounding='nearest' (default) or 'up'.
   * An assignment's weeks are its funded weeks; its unfunded weeks come on top (total = weeks + unfunded).
-  * Funded = rounded total - rounded unfunded. All-years figures are sums of rounded yearly values.
+  * Funded and unfunded FTE are each rounded on their own; total = funded + unfunded. All-years figures are sums of
+    rounded yearly values.
   * "team" gives its weeks to every team member not named on that item.
   * Collaborators (role "coll..." or a non-US institution) are always 100% unfunded.
   * Parents roll up from their children: FTE is summed, the timeline spans the children.
@@ -162,11 +163,13 @@ def compute(members, goals, n_years, weeks_per_fte=52, rounding='nearest'):
     for li, pi in zip(*np.nonzero((W.T > length[:, None]) & (length[:, None] > 0))):
         checks.append(Check('warn', leaves[li][0], f'{ids[pi]} has {W[pi, li]:g} weeks of effort on a {length[li]}-week timeline, more than full time', ids[pi]))
 
-    # Person FTE per year: raw, then rounded; funded = total - unfunded.
-    raw_t, raw_u = W @ frac / weeks_per_fte, U @ frac / weeks_per_fte
+    # Person FTE per year: funded and unfunded each rounded on its own; total = funded + unfunded.
+    raw_u = U @ frac / weeks_per_fte
+    raw_f = (W - U) @ frac / weeks_per_fte
     rnd = lambda x: mround(x, np.where(x < SMALL_FTE, SMALL_STEP, step[:, None]), rounding)
-    fte_t, fte_u = rnd(raw_t), rnd(raw_u)
-    person_year = np.stack([fte_t, fte_u, np.round(fte_t - fte_u, 10)], axis=2)        # (P, Y, [total, unfunded, funded])
+    fte_f, fte_u = rnd(raw_f), rnd(raw_u)
+    fte_t = np.round(fte_f + fte_u, 10)
+    person_year = np.stack([fte_t, fte_u, fte_f], axis=2)                                # (P, Y, [total, unfunded, funded])
     person_total = np.round(person_year.sum(1), 10)                                       # (P, 3)
     for m, t in zip(members, person_total[:, 0]):
         if t == 0: checks.append(Check('fix', m.id, 'is on no item, so no effort is counted for them'))

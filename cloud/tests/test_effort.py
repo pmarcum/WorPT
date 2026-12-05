@@ -26,15 +26,23 @@ def load_demo():
 
 
 # ---------------------------------------------------------------- part 1: parity with the Sheet
+# Intended differences since December 2026: funded and unfunded FTE are each rounded on their own and the total is their
+# sum (the Sheet rounded the total and the unfunded, and took funded as their difference). Only people with both funded
+# and unfunded effort in a year move, by a step at most: pm and ss here. [total, unfunded, funded] per year, then all years.
+SEPARATE_ROUNDING = dict(pm=([[0.14, 0.10, 0.04], [0.11, 0.10, 0.01], [0.13, 0.03, 0.10]], [0.38, 0.23, 0.15]),
+                         ss=([[0.39, 0.04, 0.35], [0.20, 0.00, 0.20], [0.15, 0.00, 0.15]], [0.74, 0.04, 0.70]))
+
+
 def test_demo_person_fte_per_year_matches_sheet():
     d, members, goals, r = load_demo()
-    sheet = np.array([p['sheet_fte_per_year'][:d['n_years']] for p in d['team']])
-    np.testing.assert_allclose(r['person_year'], sheet, atol=1e-9)
+    sheet = [SEPARATE_ROUNDING[p['id']][0] if p['id'] in SEPARATE_ROUNDING else p['sheet_fte_per_year'][:d['n_years']] for p in d['team']]
+    np.testing.assert_allclose(r['person_year'], np.array(sheet), atol=1e-9)
 
 
 def test_demo_person_totals_match_sheet():
     d, members, goals, r = load_demo()
-    np.testing.assert_allclose(r['person_total'], [p['sheet_fte_total'] for p in d['team']], atol=1e-9)
+    sheet = [SEPARATE_ROUNDING[p['id']][1] if p['id'] in SEPARATE_ROUNDING else p['sheet_fte_total'] for p in d['team']]
+    np.testing.assert_allclose(r['person_total'], sheet, atol=1e-9)
 
 
 def test_demo_year_fractions_match_sheet():
@@ -53,7 +61,7 @@ def test_demo_task_fte_matches_sheet():
 def test_demo_labels_and_project_total():
     d, members, goals, r = load_demo()
     assert r['leaf_labels'] == ['A1', 'A2', 'A3', 'B1', 'B2', 'C1', 'C2', 'C3']
-    np.testing.assert_allclose(r['project_total'], [2.00, 0.67, 1.33], atol=1e-9)   # the Sheet's tables show 2.00 / 0.67 / 1.33
+    np.testing.assert_allclose(r['project_total'], [1.97, 0.67, 1.30], atol=1e-9)   # the Sheet's 2.00 / 0.67 / 1.33, less pm's and ss's changes
 
 
 def test_demo_has_no_checks():

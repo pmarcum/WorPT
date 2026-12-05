@@ -285,7 +285,7 @@ def test_an_older_database_is_brought_up_to_date(tmp_path):
 
 def test_weeks_kept_as_all_the_weeks_become_funded_weeks_once(tmp_path):
     """Before December 2026 an assignment's weeks were all its weeks, unfunded ones among them. At startup the server
-    converts them once to funded weeks with unfunded ones on top, keeping every total (a collaborator's weeks stay in the
+    converts them once to funded weeks with unfunded ones on top, keeping every week (a collaborator's weeks stay in the
     weeks box, all unfunded); the tables are unchanged, Undo cannot reach back past it, and a later restart leaves the
     weeks alone. A snapshot saved the old way is converted when it is restored."""
     import sqlite3
@@ -310,7 +310,7 @@ def test_weeks_kept_as_all_the_weeks_become_funded_weeks_once(tmp_path):
     work = lambda: {a['member_id']: (a['weeks'], a['unfunded']) for a in ann.ok('get', f'/api/proposals/{pid}')['assignments']}
     assert work() == {bob['id']: (6, 2), gus['id']: (4, 0)}
     people = ann.ok('get', f'/api/proposals/{pid}')['computed']['people']
-    assert people[str(bob['id'])]['total'] == [0.15, 0.04, 0.11] and people[str(gus['id'])]['total'] == [0.08, 0.08, 0.0]   # 8 weeks; 4, all unfunded
+    assert people[str(bob['id'])]['total'] == [0.14, 0.04, 0.1] and people[str(gus['id'])]['total'] == [0.08, 0.08, 0.0]   # 6 funded + 2 unfunded weeks; 4 weeks, all unfunded
     ann.no('post', f'/api/proposals/{pid}/undo', code='nothing')
     Api(create_app(str(db), KEY, READ).test_client(), 'ann@x.org', 'core')    # a later restart changes nothing
     assert work() == {bob['id']: (6, 2), gus['id']: (4, 0)}
