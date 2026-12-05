@@ -73,12 +73,12 @@ TRAVEL_DEFAULT = dict(airfare=[0, 0, 0], perdiem=[0, 0, 0], conference=[0, 0, 0]
 EDITABLE = dict(
     people=('email', 'first', 'middle', 'last', 'prefix', 'suffix', 'institution', 'position', 'us', 'expertise', 'pronoun'),
     proposals=('title', 'program', 'n_years', 'rounding', 'travel'),
-    members=('role', 'is_lead', 'fte_accuracy', 'bio_summary', 'task_summary', 'trips', 'other_months', 'tag'),     # short_id follows the role
+    members=('role', 'is_lead', 'fte_accuracy', 'bio_summary', 'task_summary', 'trips', 'other_months', 'tag', 'targets'),   # short_id follows the role
     items=('title', 'short_title', 'description', 'start_year', 'start_week', 'end_year', 'end_week'),
-    assignments=('member_id', 'is_team', 'is_lead', 'weeks', 'unfunded'),
+    assignments=('member_id', 'is_team', 'is_lead', 'weeks', 'unfunded', 'fill'),
     nonlabor=('item', 'amounts'))
-JSON_COLS = {'travel', 'trips', 'other_months', 'amounts'}
-PLAN_MEMBER_FIELDS = {'trips', 'other_months'}     # a member's fields anyone on the proposal may edit; the rest are the team's
+JSON_COLS = {'travel', 'trips', 'other_months', 'amounts', 'targets'}
+PLAN_MEMBER_FIELDS = {'trips', 'other_months', 'targets'}     # a member's fields anyone on the proposal may edit; the rest are the team's
 DERIVED = dict(members=('short_id',))           # set by the server itself, never taken from a request
 PRONOUNS = ('', 'he', 'she', 'they')
 AUTO_SNAPSHOT_DAYS = 60          # automatic snapshots are kept this long; named ones until someone deletes them
@@ -89,10 +89,33 @@ ADDED_COLUMNS = [('people', 'expertise', "TEXT NOT NULL DEFAULT ''"), ('people',
                  ('history', 'step', 'INTEGER'),                         # the step (request) a change was part of, for undo
                  ('proposals', 'frozen_at', 'TEXT'), ('proposals', 'frozen_by', 'TEXT'),   # a frozen work plan can't be changed
                  ('members', 'other_months', "TEXT NOT NULL DEFAULT '[]'"),   # per year: months on other currently funded projects
-                 ('members', 'tag', "TEXT NOT NULL DEFAULT ''")]              # optional, e.g. a node (FM); printed "(FM)" after the name or role
+                 ('members', 'tag', "TEXT NOT NULL DEFAULT ''"),              # optional, e.g. a node (FM); printed "(FM)" after the name or role
+                 ('members', 'targets', "TEXT NOT NULL DEFAULT '[]'"),        # per year: the funded FTE that Fill aims for (null: none that year)
+                 ('assignments', 'fill', "TEXT NOT NULL DEFAULT ''")]         # '' (weeks as typed), '?' or '?5-10': weeks for Fill to choose
 TAG_MAX = 6                      # a team member's tag is at most this many characters, to keep table columns narrow
 ID_TABLES = ('people', 'members', 'items', 'assignments', 'nonlabor')      # numbered rows; a number is never used twice
 TIMELINE = ('start_year', 'start_week', 'end_year', 'end_week')
+FILL_FORMS = 'a number of weeks, ? (WorPT chooses) or a range such as ?5-10 (WorPT chooses from 5 to 10 weeks)'
+
+
+def fill_spec(text):
+    """What a weeks box holds for Fill, tidied: '' (the weeks are as typed), '?' or '?5-10' (5 to 10 weeks for the whole
+    item). Anything else is refused with the forms it may take."""
+    t = ''.join(str(text or '').split())
+    if t in ('', '?'): return t
+    m = re.fullmatch(r'\?(\d+(?:\.\d*)?|\.\d+)[-–](\d+(?:\.\d*)?|\.\d+)', t)
+    if not m: raise WorptError(f'"{text}" is not something WorPT can fill: type {FILL_FORMS}.', 'invalid')
+    lo, hi = float(m.group(1)), float(m.group(2))
+    if lo > hi: raise WorptError(f'In "{text}" the range runs backward; type the smaller number first, e.g. ?{hi:g}-{lo:g}.', 'invalid')
+    return f'?{lo:g}-{hi:g}'
+
+
+def fill_range(spec):
+    """The weeks a Fill may choose for a box: (low, high), with high None for a bare '?'; None for weeks as typed."""
+    if not spec: return None
+    if spec == '?': return 0.0, None
+    lo, hi = spec[1:].split('-')
+    return float(lo), float(hi)
 
 
 def weeks_from_quarters(item):
@@ -528,6 +551,12 @@ class Store:
             try: f['other_months'] = [float(v or 0) for v in given] if isinstance(given, list) else None
             except (TypeError, ValueError): f['other_months'] = None
             if f['other_months'] is None: raise WorptError('Months on other funded projects must be numbers, one for each year.', 'invalid')
+        if 'targets' in f:                                              # per year: a funded FTE for Fill to aim for, or none (null)
+            given = f['targets']
+            try: f['targets'] = [None if v is None or v == '' else float(v) for v in given] if isinstance(given, list) else None
+            except (TypeError, ValueError): f['targets'] = None
+            if f['targets'] is None: raise WorptError('Funded FTE targets must be numbers (or empty), one for each year.', 'invalid')
+            if any(v is not None and v < 0 for v in f['targets']): raise WorptError('A funded FTE target cannot be negative.', 'invalid')
         return f
 
     def add_member_db(self, db, user, proposal_id, fields):
@@ -643,7 +672,7 @@ class Store:
             same = self.one(db, 'SELECT * FROM assignments WHERE item_id = ? AND member_id IS ? AND is_team = ?', child['id'], a['member_id'], a['is_team'])
             if move['destination'] == 'new_child' and same:
                 self.update_row(db, user, 'assignments', same['id'], same['version'], dict(weeks=same['weeks'] + a['weeks'], unfunded=same['unfunded'] + a['unfunded'],
-                                is_lead=max(same['is_lead'], a['is_lead'])), proposal_id, 'assignment')
+                                is_lead=max(same['is_lead'], a['is_lead']), fill=same['fill'] or a['fill']), proposal_id, 'assignment')
                 self.delete_row(db, user, 'assignments', a['id'], proposal_id, 'assignment')
             elif move['destination'] == 'new_child':
                 db.execute('UPDATE assignments SET item_id = ?, version = version + 1 WHERE id = ?', (child['id'], a['id']))
@@ -737,6 +766,7 @@ class Store:
                 if f[k] < 0: raise WorptError('Weeks cannot be negative.', 'invalid')
         for k in ('is_team', 'is_lead'):
             if k in f: f[k] = 1 if f[k] else 0
+        if 'fill' in f: f['fill'] = fill_spec(f['fill'])
         return f
 
     def add_assignment(self, user, item_id, fields):
@@ -759,6 +789,8 @@ class Store:
             item = self.get(db, 'items', a['item_id'], 'item')
             self.proposal(db, user, item['proposal_id'], change=True)
             f = self.check_assignment(db, item, dict(fields), assignment_id)
+            if 'weeks' in f and 'fill' not in f: f['fill'] = ''                     # weeks typed by hand stay as typed
+            elif f.get('fill', a['fill']) != a['fill'] and 'weeks' not in f: f['weeks'] = 0.0   # a new ? counts as 0 until Fill
             out = self.update_row(db, user, 'assignments', assignment_id, version, f, item['proposal_id'], 'assignment')
             if f.get('is_lead'): self.clear_lead(db, user, item, keep=assignment_id)
             return out
@@ -893,7 +925,7 @@ class Store:
                 member_id[m['id']] = self.insert_row(db, user, 'members', dict(
                     id=own('members', m['id']), proposal_id=pid, person_id=m['person_id'], short_id=role_label(role), role=role, is_lead=int(m['is_lead']),
                     fte_accuracy=m['fte_accuracy'], bio_summary=m['bio_summary'], task_summary=m['task_summary'], trips=m['trips'],
-                    other_months=m.get('other_months') or [], tag=m.get('tag') or ''), pid)['id']   # older snapshots have no tag
+                    other_months=m.get('other_months') or [], tag=m.get('tag') or '', targets=m.get('targets') or []), pid)['id']   # older snapshots have no tag or targets
             item_id, pending = {}, [weeks_from_quarters(dict(i)) for i in data['items']]   # snapshots saved before weeks have quarters
             while pending:                                                  # parents before their children
                 ready = [i for i in pending if i['parent_id'] is None or i['parent_id'] in item_id]
@@ -908,7 +940,8 @@ class Store:
                 if a['item_id'] not in item_id or (not a['is_team'] and a['member_id'] not in member_id): continue
                 self.insert_row(db, user, 'assignments', dict(
                     id=own('assignments', a['id']), item_id=item_id[a['item_id']], member_id=None if a['is_team'] else member_id[a['member_id']],
-                    is_team=int(a['is_team']), is_lead=int(a['is_lead']), weeks=a['weeks'], unfunded=a['unfunded'], position=a['position']), pid)
+                    is_team=int(a['is_team']), is_lead=int(a['is_lead']), weeks=a['weeks'], unfunded=a['unfunded'], position=a['position'],
+                    fill=a.get('fill') or ''), pid)                                # older snapshots have no fill
             for r in data['nonlabor']:
                 self.insert_row(db, user, 'nonlabor', dict(id=own('nonlabor', r['id']), proposal_id=pid, position=r['position'], item=r['item'],
                                                            amounts=r['amounts']), pid)
@@ -1158,6 +1191,7 @@ class Store:
             if changed == {'trips'}: return f"changing {n}'s trips"
             if changed == {'other_months'}: return f"changing {n}'s months on other funded projects"
             if changed == {'tag'}: return f"changing {n}'s tag"
+            if changed == {'targets'}: return f"changing {n}'s funded FTE targets"
             if 'is_lead' in changed: return f'changing whether {n} is a full editor'
             if 'role' in changed: return f"changing {n}'s role"
             return f"changing {n}'s team details"

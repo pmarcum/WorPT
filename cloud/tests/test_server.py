@@ -650,6 +650,56 @@ def test_team_member_tag(team):
     assert ann.ok('get', f'/api/proposals/{pid}')['members'][0]['tag'] == 'FM'
 
 
+def test_funded_fte_targets(team):
+    """Each person's funded FTE target per year (for Fill) may be entered by anyone on the work plan, as trips may; a
+    year may be left without one; negative or non-numbers are refused; it can be undone and comes back with a snapshot."""
+    ann, bob, pid = team['ann'], team['bob'], team['pid']
+    aa = ann.ok('get', f'/api/proposals/{pid}')['members'][0]
+    assert aa['targets'] == []
+    aa = bob.ok('patch', f"/api/members/{aa['id']}", dict(version=aa['version'], targets=[0.25, '', None]))['member']
+    assert aa['targets'] == [0.25, None, None]
+    assert you(bob, pid)['undo'] == "changing Ann Annson's funded FTE targets"
+    for bad in (['x', 1, 2], [0.2, -0.1, 0], 'half', 3):
+        bob.no('patch', f"/api/members/{aa['id']}", dict(version=aa['version'], targets=bad), code='invalid')
+    snap = ann.ok('post', f'/api/proposals/{pid}/snapshots', dict(name='with targets'))['snapshot']
+    undo(bob, pid)
+    assert ann.ok('get', f'/api/proposals/{pid}')['members'][0]['targets'] == []
+    ann.ok('post', f"/api/snapshots/{snap['id']}/restore")
+    assert ann.ok('get', f'/api/proposals/{pid}')['members'][0]['targets'] == [0.25, None, None]
+
+
+def test_weeks_boxes_left_for_fill(team):
+    """A weeks box may hold ? or a range such as ?5-10 for Fill to choose; until then its weeks are 0. Typing weeks makes
+    them fixed again; a new ? clears the old weeks; anything else is refused with the forms a box may take. The "team"
+    entry takes them too; they can be undone and come back with a snapshot."""
+    ann, bob, pid, task, m = team['ann'], team['bob'], team['pid'], timed(team['ann'], team['task']), team['bob_m']
+    a = bob.ok('post', f"/api/items/{task['id']}/assignments", dict(member_id=m['id'], fill='?'))['assignment']
+    assert (a['fill'], a['weeks']) == ('?', 0)
+    a = bob.ok('patch', f"/api/assignments/{a['id']}", dict(version=a['version'], fill=' ? 5 - 10 '))['assignment']
+    assert (a['fill'], a['weeks']) == ('?5-10', 0)
+    assert bob.ok('patch', f"/api/assignments/{a['id']}", dict(version=a['version'], fill='?2.5–10'))['assignment']['fill'] == '?2.5-10'
+    a = item_assignment(ann, pid, a['id'])
+    for bad in ('?5', '?-10', '?5-', 'abc', '?10-5', '5-10'):
+        err = bob.no('patch', f"/api/assignments/{a['id']}", dict(version=a['version'], fill=bad), code='invalid')
+        assert ('?5-10' in err['message'] or 'smaller number first' in err['message']), err
+    a = bob.ok('patch', f"/api/assignments/{a['id']}", dict(version=a['version'], weeks=7))['assignment']
+    assert (a['fill'], a['weeks']) == ('', 7)                                  # typed weeks are fixed
+    a = bob.ok('patch', f"/api/assignments/{a['id']}", dict(version=a['version'], fill='?'))['assignment']
+    assert (a['fill'], a['weeks']) == ('?', 0)                                 # a new ? counts as 0 until Fill
+    t = bob.ok('post', f"/api/items/{task['id']}/assignments", dict(is_team=True, fill='?1-3'))['assignment']
+    assert (t['fill'], t['weeks']) == ('?1-3', 0)
+    snap = ann.ok('post', f'/api/proposals/{pid}/snapshots', dict(name='with fill'))['snapshot']
+    a = bob.ok('patch', f"/api/assignments/{a['id']}", dict(version=a['version'], weeks=4))['assignment']
+    undo(bob, pid)
+    assert item_assignment(ann, pid, a['id'])['fill'] == '?'
+    ann.ok('post', f"/api/snapshots/{snap['id']}/restore")
+    assert sorted(x['fill'] for x in ann.ok('get', f'/api/proposals/{pid}')['assignments']) == ['?', '?1-3']
+
+
+def item_assignment(api, pid, aid):
+    return next(x for x in api.ok('get', f'/api/proposals/{pid}')['assignments'] if x['id'] == aid)
+
+
 # ------------------------------------------------ snapshots
 def plan_of(api, pid):
     """The parts of a proposal a restore brings back, without ids and versions."""
