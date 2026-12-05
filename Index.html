@@ -326,11 +326,34 @@ async function change(fn, ...args) {
     throw { code: 'frozen', message: 'This work plan is frozen.' };
   setSaving(+1);
   try {
-    const out = await gas('change', S.pid, fn, ...args);
-    if (!out.result || out.result.status !== 'ok') throw out.result || { message: 'No answer.' };
-    if (out.proposal && out.proposal.status === 'ok') applyProposal(out.proposal);
-    return out.result;
+    return await inTurn(fn, args, async a => {
+      const out = await gas('change', S.pid, fn, ...a);
+      if (!out.result || out.result.status !== 'ok') throw out.result || { message: 'No answer.' };
+      if (out.proposal && out.proposal.status === 'ok') applyProposal(out.proposal);
+      return out.result;
+    });
   } finally { setSaving(-1); }
+}
+// Changes to one row (an item, a team member, an assignment…) go to the server one at a time. A box left while an earlier
+// change to its row is still on its way holds the row's old version number. Once that change is back, a version that only
+// your own changes replaced is swapped for the new one, so your own change is not taken for someone else's. A version that
+// anyone else changed is sent as it was, and is refused as before.
+const ROW_TURNS = {};
+function inTurn(fn, args, send) {
+  const f = args[1];
+  if (!/^update/.test(fn) || !f || typeof f !== 'object' || !('version' in f)) return send(args);
+  const key = fn + ':' + args[0], before = ROW_TURNS[key];
+  const turn = (async () => {
+    const was = before ? await before : { mine: [] };
+    const a = was.to != null && was.mine.includes(f.version) ? [args[0], Object.assign({}, f, { version: was.to }), ...args.slice(2)] : args;
+    try {
+      const r = await send(a);
+      const row = Object.values(r || {}).find(v => v && typeof v === 'object' && v.id == args[0] && 'version' in v);
+      return row ? { mine: was.mine.concat([a[1].version]), to: row.version, r } : { mine: [], r };
+    } catch (e) { return { mine: [], e }; }
+  })();
+  ROW_TURNS[key] = turn;
+  return turn.then(t => { if (ROW_TURNS[key] === turn) delete ROW_TURNS[key]; if (t.e) throw t.e; return t.r; });
 }
 
 // ── modal ────────────────────────────────────────────────────────────────────────────────────────────────────
