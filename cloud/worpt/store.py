@@ -23,6 +23,7 @@ import contextlib, datetime, json, re, secrets, sqlite3
 from .tables import numbered_roles
 from .model import Person, Assignment, Item, Proposal, TravelCosts, NonlaborItem
 from .effort import WEEKS_PER_YEAR, WEEKS_PER_QUARTER, from_total
+from . import fill as fillplan
 
 SCHEMA = """
 PRAGMA foreign_keys = ON;
@@ -108,14 +109,6 @@ def fill_spec(text):
     lo, hi = float(m.group(1)), float(m.group(2))
     if lo > hi: raise WorptError(f'In "{text}" the range runs backward; type the smaller number first, e.g. ?{hi:g}-{lo:g}.', 'invalid')
     return f'?{lo:g}-{hi:g}'
-
-
-def fill_range(spec):
-    """The weeks a Fill may choose for a box: (low, high), with high None for a bare '?'; None for weeks as typed."""
-    if not spec: return None
-    if spec == '?': return 0.0, None
-    lo, hi = spec[1:].split('-')
-    return float(lo), float(hi)
 
 
 def weeks_from_quarters(item):
@@ -820,6 +813,40 @@ class Store:
             self.proposal(db, user, item['proposal_id'], change=True)
             return self.delete_row(db, user, 'assignments', assignment_id, item['proposal_id'], 'assignment')
 
+    def fill(self, user, proposal_id):
+        """Fill: write the weeks of every ? and ?5-10 box (worpt.fill has the rules), as one step that Undo takes back
+        whole, and say which targets were missed and which boxes were left unfilled, and why."""
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            self.proposal(db, user, proposal_id, change=True)
+            data = self.export(db, proposal_id)
+            if not any(a['fill'] for a in data['assignments']):
+                raise WorptError('There is nothing to fill: no weeks box holds ? or a range such as ?5-10.', 'nothing')
+            prop, _ = self.model(proposal_id, data)
+            p = fillplan.plan(data, prop.weeks_per_fte)
+            now_weeks = {a['id']: a for a in data['assignments']}
+            changed = 0
+            for aid, w in p['weeks'].items():
+                a = now_weeks[aid]
+                if abs(a['weeks'] - w) > 1e-9:
+                    self.update_row(db, user, 'assignments', aid, a['version'], dict(weeks=w), proposal_id, 'assignment'); changed += 1
+            self.log(db, user, proposal_id, 'proposal_fill', proposal_id, 'fill', None, dict(filled=len(p['weeks']), changed=changed))
+            after = self.export(db, proposal_id)
+            prop, _ = self.model(proposal_id, after)
+            name = {m['id']: f"{m['first']} {m['last']}".strip() + f" ({m['short_id']})" for m in after['members']}
+            title = {i['id']: (i['short_title'] or i['title'] or '(untitled)') for i in after['items']}
+            box = {a['id']: a for a in after['assignments']}
+            who = lambda a: 'everyone not named' if a['is_team'] else name[a['member_id']]
+            missed = fillplan.misses(p, prop, after['members'])
+            unfilled = [dict(assignment_id=aid, message=f"{who(box[aid])}: the ? on {title[box[aid]['item_id']]} was left unfilled, "
+                                                         + ('since no target of theirs reaches it (give them a target, a range such as ?5-10, '
+                                                            'or a timeline for the item)'))
+                        for aid in p['unfilled']]
+            notes = [f"{name[m['member_id']]}, year {m['year']}: funded FTE {m['funded']:g} of {m['target']:g}, because {m['reason']}." for m in missed] + \
+                    [u['message'] + '.' for u in unfilled] + \
+                    [f"{name[mid]}: targets ignored, since a collaborator is always unfunded." for mid in p['ignored']]
+            return dict(filled=len(p['weeks']), changed=changed, missed=missed, unfilled=unfilled, ignored=p['ignored'], notes=notes)
+
     # ------------------------------------------------ non-labor budget
     def add_nonlabor(self, user, proposal_id, item, amounts):
         with self.connect() as db:
@@ -1161,6 +1188,7 @@ class Store:
         rows = self.step_rows(db, step_id)
         restore = next((r for r in rows if r['tbl'] == 'proposal_snapshot' and r['action'] == 'restore'), None)
         if restore: return f'restoring the snapshot "{restore["after"]["name"]}"' if restore['after'].get('name') else 'restoring a snapshot'
+        if any(r['tbl'] == 'proposal_fill' for r in rows): return 'filling the ? weeks'
         rows = [r for r in rows if r['tbl'] in ID_TABLES + ('proposals',)]
         if not rows: return 'your last change'
         gone = [r for r in rows if r['action'] == 'delete']

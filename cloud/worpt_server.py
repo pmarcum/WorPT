@@ -192,6 +192,9 @@ def create_app(db_path=None, credential=None, read_credential=None):
     @app.delete('/api/assignments/<int:assignment_id>')
     def delete_assignment(assignment_id): return ok(deleted=store.delete_assignment(user(), assignment_id))
 
+    @app.post('/api/proposals/<pid>/fill')
+    def fill(pid): return ok(**store.fill(user(), pid))
+
     @app.post('/api/proposals/<pid>/nonlabor')
     def add_nonlabor(pid):
         b = body(); return ok(line=store.add_nonlabor(user(), pid, b.get('item', ''), b.get('amounts') or []))
