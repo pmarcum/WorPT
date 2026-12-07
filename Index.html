@@ -253,7 +253,7 @@ pre.latex{background:var(--bg);border:1px solid var(--border);border-radius:6px;
 const S = {
   cfg: null, me: null, view: 'proposals', proposals: [], people: [], pid: null, P: null, prev: null,
   tab: 'plan', sel: null, barSel: null, lastChange: 0, lit: {}, saving: 0, table: null, tableOut: null, snaps: null,
-  texts: null, textEdit: null,     // the tables' descriptions and caption placeholders; which one an admin is editing
+  texts: null, textEdit: null, textsFailed: false,   // the tables' descriptions and caption placeholders; which one an admin is editing; asking for them failed
 };
 const TABS = [['plan', 'Plan'], ['team', 'Team'], ['budget', 'Travel & budget'], ['tables', 'Tables'], ['snapshots', 'Snapshots'], ['settings', 'Settings']];
 const TABLE_NAMES = {
@@ -1268,7 +1268,7 @@ function viewBudget() {
 
 // ── tables ───────────────────────────────────────────────────────────────────────────────────────────────────
 function viewTables() {
-  if (!S.texts) loadTexts();
+  if (!S.texts && !S.textsFailed) loadTexts();              // after a failure, asked again only when the Tables tab is opened again
   const T = S.texts ? S.texts.tables : Object.keys(TABLE_NAMES).map(name => ({ name, group: '', description: '', edited: {} }));
   let last = null;
   const list = T.map(t => {
@@ -1302,7 +1302,7 @@ function viewText(t, field) {
 }
 async function loadTexts() {
   if (loadTexts.busy) return; loadTexts.busy = true;
-  try { S.texts = await api('tableTexts'); } catch (e) { S.texts = null; showError(e); } finally { loadTexts.busy = false; }
+  try { S.texts = await api('tableTexts'); S.textsFailed = false; } catch (e) { S.texts = null; S.textsFailed = true; showError(e); } finally { loadTexts.busy = false; }
   if (S.tab === 'tables') render();
 }
 async function saveText(field, reset) {
@@ -1581,7 +1581,7 @@ function wire() {
     if (b.tagName === 'SELECT') return;
     b.onclick = () => ACTIONS[b.dataset.act] && ACTIONS[b.dataset.act]();
   });
-  app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; if (S.tab === 'snapshots') S.snaps = null; render(); });
+  app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; if (S.tab === 'snapshots') S.snaps = null; S.textsFailed = false; render(); });
   app.querySelectorAll('[data-openitem]').forEach(b => b.onclick = () => { const id = +b.dataset.openitem; S.open = S.open === id ? null : id; S.sel = id; render(); });
   app.querySelectorAll('[data-teamview]').forEach(b => b.onclick = () => setTeamView(b.dataset.teamview));
   app.querySelectorAll('.tl.leaf').forEach(tl => {
