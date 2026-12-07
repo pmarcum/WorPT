@@ -993,7 +993,7 @@ function viewPlan() {
     '<span class="hint" style="margin:0;flex:1;min-width:260px">Drag across a task\'s row to draw its bar, week by week; drag a bar\'s ends (the cursor becomes ↔) to lengthen or shorten it, or its middle to move it; click a bar and press Delete to remove it. A click beside a bar changes nothing; drawing a new bar beside one asks before replacing it. ' +
     'Undo (' + KEYS.undo + ') takes back your last change, one at a time; Redo (' + KEYS.redo + ') puts it back. ' +
     'Once the proposal is submitted, a full editor can freeze the work plan (❄ Freeze, beside the tabs), so nothing in it changes by accident. ' +
-    (cols ? 'Type weeks straight into a person\'s column (a gray (2) is weeks they get through "team"); ★ makes them the task lead. ' : '') + 'Click a title for its details; Close (or Return, or Esc) hides them. Titles in <b style="color:var(--accent2)">amber</b> are task categories, ' +
+    (cols ? 'Type weeks straight into a person\'s column (a gray (2) is weeks they get through "team"); ★ makes them the task lead. ' : '') + 'Click a title for its details; Save / Close (or Return, or Esc) saves and hides them. Titles in <b style="color:var(--accent2)">amber</b> are task categories, ' +
     'in <b style="color:var(--parent)">purple</b> tasks with subtasks; the others hold the effort. ' +
     'The FTE column keeps a running total for each row as you go: a task\'s own effort, a task with subtasks its subtasks\' (in italics), a task category its tasks\' (in bold). ' +
     'Problems listed under Checks are marked in red on the plan; hover a mark to read it.</span></div></section>' +
@@ -1052,7 +1052,7 @@ function viewItem(n, nodes) {
     (underTask.length + inCategory.length ? '<select data-act="moveUnder" aria-label="Move it somewhere else"><option value="">Move to…</option>' +
       group(d === 2 ? 'Move under task' : 'Make it a subtask of', underTask) + group(d === 2 ? 'Make it a task in' : 'Move to task category', inCategory) + '</select>' : '') +
     '</span><span class="row" style="flex-wrap:nowrap"><button type="button" class="btn danger" data-act="deleteItem">Delete…</button>' +
-    '<button type="button" class="btn primary closer" data-act="closeDetails" aria-label="Close these details" title="Close (Return or Esc). Changes are already saved.">Close ✕</button></span></div>' +
+    '<button type="button" class="btn primary closer" data-act="closeDetails" aria-label="Save and close these details" title="Saves what you typed and closes the panel (or press Return or Esc).">Save / Close ✕</button></span></div>' +
     '<div class="row" style="gap:10px;align-items:flex-start;flex-wrap:wrap"><label class="f" style="flex:2 1 300px">Title<input data-save="item:' + it.id + ':title" data-version="' + it.version + '" value="' + esc(it.title) + '" placeholder="' + esc(titleHint(it)) + '" maxlength="500"></label>' +
     '<label class="f" style="flex:1 1 200px"><span>Short title <span class="muted">(optional)</span>' + info(HELP.short) + '</span><input data-save="item:' + it.id + ':short_title" data-version="' + it.version + '" value="' + esc(it.short_title || '') + '" maxlength="200" placeholder="' + esc(it.title || '') + '" aria-description="' + esc(HELP.short) + '"></label></div>' +
     '<label class="f"><span>Description <span class="muted">(optional)</span>' + info(HELP.description) + '</span><textarea data-save="item:' + it.id + ':description" data-version="' + it.version + '" rows="2" ' +
