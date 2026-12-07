@@ -66,6 +66,18 @@ input:disabled,select:disabled,textarea:disabled{opacity:.6}
 .tabs .undo .btn:disabled{opacity:.35;cursor:default}
 .tabs .undo .btn.freeze.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .tabs .undo .btn.freeze.on:disabled{opacity:1}
+.steps{position:relative}
+.tabs .undo .btn.nextstep{border-color:var(--accent);color:var(--accent);font-weight:600}
+.tabs .undo .btn.nextstep.alldone{border-color:var(--accent3);color:var(--accent3)}
+.steppanel{position:absolute;right:0;top:calc(100% + 6px);z-index:20;width:330px;background:#fff;border:1px solid var(--border2);border-radius:8px;box-shadow:0 8px 24px rgba(60,50,30,.16);padding:10px 14px}
+.steppanel ol{margin:0;padding-left:20px}
+.steppanel li{margin:5px 0;font-size:13px}
+.steppanel li.done{color:var(--muted)}
+.steppanel li button{background:none;border:0;padding:0;min-height:0;color:var(--accent);cursor:pointer;font:inherit;text-align:left;text-decoration:underline}
+.steppanel .hint{margin:8px 0 0}
+.reviewed{font-size:12px;margin:0 0 10px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.reviewed.cur{border-color:#a7d7be;background:#e8f5ee;color:#14532d}
+.reviewed .changed{color:var(--accent2)}
 .frozen-note{margin:-6px 0 12px;padding:8px 12px;border:1px solid var(--accent);border-radius:8px;font-size:13px}
 #app.frozen .tl.leaf,#app.frozen .tl.leaf .bar{cursor:default}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px}
@@ -358,7 +370,7 @@ function showError(e) {
 }
 
 /** A change to the open proposal: the change and the proposal as it now stands come back together. */
-const WHILE_FROZEN = ['saveSnapshot', 'deleteSnapshot', 'updatePerson', 'createPerson'];   // not the plan itself
+const WHILE_FROZEN = ['saveSnapshot', 'deleteSnapshot', 'updatePerson', 'createPerson', 'tablesReviewed'];   // not the plan itself
 async function change(fn, ...args) {
   if (isFrozen() && !WHILE_FROZEN.includes(fn) && !(fn === 'updateProposal' && args[1] && 'frozen' in args[1]))
     throw { code: 'frozen', message: 'This work plan is frozen.' };
@@ -756,7 +768,41 @@ function viewProposal() {
   return '<div class="ptitle"><h1>' + esc(p.title) + '</h1><span class="meta">' + esc(p.program || 'no program set') + ' · ' + p.n_years + ' year' + (p.n_years === 1 ? '' : 's') +
     ' · full editors: ' + esc(leads || '—') + (P.you.member_id ? '' : ' · viewing as admin') + '</span></div>' +
     '<nav class="tabs" aria-label="Work plan sections">' + TABS.map(t => '<button type="button" data-tab="' + t[0] + '" title="' + esc(TAB_TIPS[t[0]]) + '" aria-current="' + (S.tab === t[0] ? 'page' : 'false') + '">' + esc(t[1]) + '</button>').join('') +
-    '<span class="undo">' + freezeToggle() + undoButtons() + '</span></nav>' + frozenNote() + body;
+    '<span class="undo">' + nextStep() + freezeToggle() + undoButtons() + '</span></nav>' + frozenNote() + body;
+}
+
+// ── Next step: where the work plan stands, worked out from the plan itself (nothing to tick by hand, except that the
+// tables were reviewed); it only reports, and never stops anything being done out of order ─────────────────────────
+function planSteps() {
+  const P = S.P, ch = (P.computed || {}).checks || [], has = re => ch.some(k => re.test(k.message));
+  const parents = new Set(P.items.map(i => i.parent_id)), leaves = P.items.filter(i => i.parent_id != null && !parents.has(i.id));
+  const pr = P.proposal, rv = pr.reviewed_change != null && pr.reviewed_change === P.last_change;
+  return [
+    ['Set the work plan\'s years and settings', 'settings', !!(pr.title || '').trim() && pr.n_years > 0],
+    ['Add the team', 'team', P.members.some(m => /^(PI|Sci-PI)$/.test(m.short_id)) && P.members.length >= 2],
+    ['Build the tasks', 'plan', P.items.some(c => c.parent_id == null && parents.has(c.id))],
+    ['Set the timelines', 'plan', leaves.length > 0 && !has(/has no timeline/)],
+    ['Enter weeks and task leads', 'plan', leaves.length > 0 && !has(/has no task lead|has no weeks assigned/)],
+    ['Clear the red checks', 'plan', leaves.length > 0 && !ch.some(k => k.level === 'fix')],
+    ['Write the team summaries', 'team', P.members.length > 0 && P.members.every(m => (m.bio_summary || '').trim())],
+    ['Review the tables', 'tables', rv],
+  ].map(([t, tab, done]) => ({ t, tab, done }));
+}
+function nextStep() {
+  const st = planSteps(), n = st.findIndex(x => !x.done);
+  const label = n < 0 ? 'All steps done ✓' : 'Next step ' + (n + 1) + ' of ' + st.length + ' ▾';
+  const list = !S.stepsOpen ? '' : '<div class="steppanel"><ol>' + st.map(x => x.done ? '<li class="done"><s>' + esc(x.t) + '</s> ✓</li>'
+    : '<li><button type="button" data-steptab="' + x.tab + '" title="Go to the ' + esc(TABS.find(t => t[0] === x.tab)[1]) + ' tab">' + esc(x.t) + '</button></li>').join('') +
+    '</ol><p class="hint">Worked out from the plan as it is now; a step that comes undone loses its check. Mark the tables as reviewed on the Tables tab.</p></div>';
+  return '<span class="steps"><button type="button" class="btn nextstep' + (n < 0 ? ' alldone' : '') + '" data-act="toggleSteps" aria-expanded="' + !!S.stepsOpen + '" title="The steps to a finished work plan, and the next one to do">' + label + '</button>' + list + '</span>';
+}
+function reviewedNote() {
+  const pr = S.P.proposal, cur = pr.reviewed_change != null && pr.reviewed_change === S.P.last_change;
+  const who = pr.reviewed_by && ((S.P.members.find(m => (m.email || '').toLowerCase() === pr.reviewed_by.toLowerCase()) || {}).first ? personName(S.P.members.find(m => (m.email || '').toLowerCase() === pr.reviewed_by.toLowerCase())) : pr.reviewed_by);
+  const at = pr.reviewed_at ? dateWords(new Date(pr.reviewed_at)) : '';
+  return '<div class="reviewed' + (cur ? ' cur' : '') + '">' + (cur ? '✓ Tables reviewed by ' + esc(who) + ', ' + esc(at) :
+    (pr.reviewed_by ? 'Reviewed by ' + esc(who) + ', ' + esc(at) + '; <span class="changed">the plan has changed since</span>.' : 'Not yet reviewed.')) +
+    (cur ? '' : ' <button type="button" class="btn primary" data-act="markReviewed" title="Say that you have looked over the tables as the plan is now. Any later change to the plan unmarks them.">Mark tables as reviewed</button>') + '</div>';
 }
 
 // ── freezing: once a proposal is submitted, nothing in its work plan can be changed until it is unfrozen ──────────
@@ -802,7 +848,7 @@ async function toggleFreeze() {
   });
 }
 const FROZEN_OK = '[data-tab],[data-zoom],[data-teamview],[data-go],[data-open],[data-openitem],[data-table],[data-editperson],[data-delsnap],[data-freeze],' +
-  '[data-act="closeDetails"],[data-act="copyId"],[data-act="copyTable"],[data-act="saveSnapshot"],[data-act="newProposal"],#snap-name,#latex,.ttext *';   // table texts are for every work plan
+  '[data-act="closeDetails"],[data-act="copyId"],[data-act="copyTable"],[data-act="toggleSteps"],[data-act="markReviewed"],[data-steptab],[data-act="saveSnapshot"],[data-act="newProposal"],#snap-name,#latex,.ttext *';   // table texts are for every work plan
 const TEXT_BOX = 'input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea';
 function frozenTarget(e) {                                      // a control that would change the frozen plan, or null
   if (!isFrozen() || !e.target.closest || e.target.closest('#modal')) return null;
@@ -817,6 +863,9 @@ document.addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation(); frozenPress = true;
 }, true);
 document.addEventListener('pointerup', e => { if (frozenPress) { frozenPress = false; e.preventDefault(); e.stopPropagation(); frozenNotice(); } }, true);
+document.addEventListener('click', e => {           // a click elsewhere closes the Next step list
+  if (S.stepsOpen && !e.target.closest('.steps')) { S.stepsOpen = false; const p = document.querySelector('.steppanel'); if (p) p.remove(); const b = document.querySelector('.nextstep'); if (b) b.setAttribute('aria-expanded', 'false'); }
+});
 document.addEventListener('click', e => { const t = frozenTarget(e); if (t && !t.matches(TEXT_BOX)) { e.preventDefault(); e.stopPropagation(); } }, true);
 document.addEventListener('keydown', e => {                     // typing, deleting, pasting, cutting, or arrows in a list: stopped
   const t = frozenTarget(e); if (!t || !t.matches(TEXT_BOX + ',select')) return;
@@ -1304,7 +1353,7 @@ function viewTables() {
     (here && S.texts ? viewText(here, 'description') + (here.caption != null ? viewText(here, 'caption') : '') : '') +
     (out.checks && out.checks.length ? '<ul class="checks" style="margin-bottom:8px">' + out.checks.map(k => '<li><span class="where ' + esc(k.level) + '">' + esc(k.item) + '</span><span>' + esc(k.message) + '</span></li>').join('') + '</ul>' : '') +
     viewPreview(out) + '<pre class="latex" id="latex">' + esc(out.latex) + '</pre>';
-  return '<div class="cols"><div class="card tlist" style="flex:1 1 240px;max-width:320px">' + list + '<p class="hint">These are the tables gooTeX will pull in, and worpt.sty, which each document loads once (last in its preamble).</p></div>' +
+  return '<div class="cols"><div class="card tlist" style="flex:1 1 240px;max-width:320px">' + reviewedNote() + list + '<p class="hint">These are the tables gooTeX will pull in, and worpt.sty, which each document loads once (last in its preamble).</p></div>' +
     '<div class="card" style="flex:3 1 520px;min-width:0">' + right + '</div></div>';
 }
 // A table's description (plain text, shown here and in gooTeX, never in a document) or caption placeholder (the
@@ -1470,6 +1519,8 @@ async function addItem(parentId, title) {
 }
 
 const ACTIONS = {
+  toggleSteps: () => { S.stepsOpen = !S.stepsOpen; render(); },
+  markReviewed: () => attempt(async () => { await change('tablesReviewed', S.pid); toast('Tables marked as reviewed.', true); }),
   newProposal, newPerson: async () => { const p = await editPerson(null); if (p && S.pid) { S.amPick = p.id; await loadPeople(); render(); } },   // made from the team: chosen, ready to add
   addCategory: () => addItem(null, ''),
   addTask: () => { const n = tree().find(x => x.item.id === S.sel); let g = n && n.item; while (g && g.parent_id != null) g = S.P.items.find(i => i.id === g.parent_id); if (g) addItem(g.id, ''); },
@@ -1608,6 +1659,7 @@ function wire() {
     if (b.tagName === 'SELECT') return;
     b.onclick = () => ACTIONS[b.dataset.act] && ACTIONS[b.dataset.act]();
   });
+  app.querySelectorAll('[data-steptab]').forEach(b => b.onclick = () => { S.stepsOpen = false; S.tab = b.dataset.steptab; S.textsFailed = false; render(); });
   app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; if (S.tab === 'snapshots') S.snaps = null; S.textsFailed = false; render(); });
   app.querySelectorAll('[data-openitem]').forEach(b => b.onclick = () => { const id = +b.dataset.openitem; S.open = S.open === id ? null : id; S.sel = id; render(); });
   app.querySelectorAll('[data-teamview]').forEach(b => b.onclick = () => setTeamView(b.dataset.teamview));

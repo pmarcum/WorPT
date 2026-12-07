@@ -97,7 +97,9 @@ ADDED_COLUMNS = [('people', 'expertise', "TEXT NOT NULL DEFAULT ''"), ('people',
                  ('members', 'other_months', "TEXT NOT NULL DEFAULT '[]'"),   # per year: months on other currently funded projects
                  ('members', 'tag', "TEXT NOT NULL DEFAULT ''"),              # optional, e.g. a node (FM); printed "(FM)" after the name or role
                  ('members', 'targets', "TEXT NOT NULL DEFAULT '[]'"),        # per year: the funded FTE that Fill aims for (null: none that year)
-                 ('assignments', 'fill', "TEXT NOT NULL DEFAULT ''")]         # '' (weeks as typed), '?' or '?5-10': weeks for Fill to choose
+                 ('assignments', 'fill', "TEXT NOT NULL DEFAULT ''"),        # '' (weeks as typed), '?' or '?5-10': weeks for Fill to choose
+                 # the tables marked as reviewed: by whom, when, and the plan's newest change then (a later change: not reviewed)
+                 ('proposals', 'reviewed_change', 'INTEGER'), ('proposals', 'reviewed_by', 'TEXT'), ('proposals', 'reviewed_at', 'TEXT')]
 TAG_MAX = 6                      # a team member's tag is at most this many characters, to keep table columns narrow
 ID_TABLES = ('people', 'members', 'items', 'assignments', 'nonlabor')      # numbered rows; a number is never used twice
 TIMELINE = ('start_year', 'start_week', 'end_year', 'end_week')
@@ -463,6 +465,15 @@ class Store:
     @staticmethod
     def last_change(db, proposal_id):
         return db.execute('SELECT coalesce(max(id), 0) FROM history WHERE proposal_id = ?', (proposal_id,)).fetchone()[0]
+
+    def mark_reviewed(self, user, proposal_id):
+        """Anyone on the team marks the tables as reviewed, as the plan is now. It is not a change to the plan (no undo
+        step, and a frozen plan can be marked too); any change after it means the tables are not reviewed any more."""
+        with self.connect() as db:
+            self.proposal(db, user, proposal_id)
+            db.execute('UPDATE proposals SET reviewed_change = ?, reviewed_by = ?, reviewed_at = ? WHERE id = ?',
+                       (self.last_change(db, proposal_id), user.email, now(), proposal_id))
+            return dict(reviewed_change=self.last_change(db, proposal_id), reviewed_by=user.email)
 
     def changed(self, user, proposal_id):
         """The number of the proposal's newest recorded change: the dashboard reloads only when it grows."""
