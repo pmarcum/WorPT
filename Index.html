@@ -187,6 +187,11 @@ legend{font-size:11px;color:var(--muted);padding:0 4px}
 .rgrid .n .who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rgrid .c.over>span:first-child{color:#ff7b72;font-weight:700}
 .rgrid .hd{font-family:var(--mono);font-size:10px;color:var(--muted);padding:4px;text-align:right}
+.rgrid input.tgt{width:52px;padding:1px 4px;font-size:11px;text-align:right;flex-basis:100%;margin-left:auto;max-width:60px}
+.rgrid .c.short{box-shadow:inset 0 0 0 1px #e0a050;background:rgba(247,201,126,.10)}     /* funded FTE under its target */
+.rgrid .c.above{box-shadow:inset 0 0 0 1px #c9a7ff;background:rgba(201,167,255,.10)}     /* funded FTE over its target */
+.fillnote{margin:10px 0 0;padding:8px 10px;border:1px solid var(--border2);border-radius:6px;font-size:12px}
+.fillnote ul{margin:6px 0 0;padding-left:18px}
 .checks{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
 .checks li{display:flex;gap:8px;align-items:baseline;line-height:1.45}
 .checks .where{font-family:var(--mono);font-size:10px;color:var(--bg);background:var(--accent2);border-radius:3px;padding:1px 5px;white-space:nowrap}
@@ -1082,6 +1087,7 @@ const HELP = {
     'The one exception is a paper (an item titled "Paper: title"): its description is printed after its title in the list of planned papers (\\listplannedpapers). It is LaTeX, like the titles.',
   timeline: 'Or drag its bar on the calendar (click the bar and press Delete to remove it). A year has 52 weeks: Q1 is weeks 1–13, Q2 14–26, Q3 27–39, Q4 40–52.',
   get weeks() { return 'Each person\'s effort on this item paid by this proposal, in weeks (a collaborator\'s weeks are all unfunded). The green figure beside it is those weeks in FTE, counted over the whole item (weeks ÷ ' + ((S.P && S.P.proposal.weeks_per_fte) || 52) + '), updated as you type; the panel below the calendar shows how it lands in each year once saved.\n\n' + HELP.fill; },
+  target: 'Optional: the funded FTE you have money for, for this person in this year (usually from the budget). Fill ? weeks chooses the weeks of the boxes holding ? so each person\'s funded FTE meets these targets. A target counts as met when the funded FTE, rounded as in the tables, equals it. A cell outlined in amber is short of its target; outlined in lavender, over it; hover for the gap. Collaborators are always unfunded, so they have no target. Unfunded weeks are not counted against a target.',
   fill: 'A weeks box takes one of three things:\n• 3: three funded weeks, kept as typed.\n• ?: Fill chooses the funded weeks.\n• ?5-10: Fill chooses from 5 to 10 funded weeks (for the whole item).\nFill aims for each person\'s funded FTE targets; the weeks it chooses show in amber, and the ? comes back when you click in the box. Unfunded weeks stay as typed, on top. Until Fill is run, a ? counts as 0 weeks.',
   unfunded: 'Effort on this item not paid by this proposal, in weeks, on top of the funded weeks: 1.0 funded week and 0.5 unfunded week is 1.5 weeks of effort in all. A collaborator\'s weeks are all unfunded.'
 };
@@ -1096,22 +1102,34 @@ const span = (s, e) => s && e ? 'Year ' + s[0] + ' week ' + s[1] + ' – Year ' 
 
 function viewRipple() {
   const P = S.P, ny = P.proposal.n_years, c = P.computed;
-  const cols = 'grid-template-columns:minmax(100px,1.6fr) repeat(' + (ny + 1) + ',minmax(52px,1fr))';
+  const cols = 'grid-template-columns:minmax(100px,1.6fr) repeat(' + (ny + 1) + ',minmax(60px,1fr))';
   const head = '<span class="hd" style="text-align:left">Person</span>' + Array.from({ length: ny }, (_, y) => '<span class="hd">Year ' + (y + 1) + '</span>').join('') + '<span class="hd">All</span>';
-  // a year over full time is in red (not "All", which adds up the years)
-  const cell = (v, mid, y, all) => '<span class="c' + (all ? ' all' : v[0] > 1 + 1e-9 ? ' over' : '') + (S.lit[mid + ':' + y] ? ' lit' : '') + '"' + (!all && v[0] > 1 + 1e-9 ? ' title="More than 1.0 FTE in this year"' : '') + '><span>' + f2(v[0]) + '</span>' + (v[1] > 0 ? '<span class="sub unf">' + f2(v[1]) + ' unf.</span>' : '') + '</span>';
+  // a year over full time is in red (not "All", which adds up the years); under it, the year's funded FTE target, if any
+  // (not for collaborators, who are always unfunded): the cell is outlined when the funded FTE misses it
+  const cell = (v, m, y, all) => {
+    const t = all || isColl(m) ? null : ((m.targets || [])[y] ?? null), miss = t == null ? '' : v[2] < t - 1e-9 ? ' short' : v[2] > t + 1e-9 ? ' above' : '';
+    const tip = (!all && v[0] > 1 + 1e-9 ? 'More than 1.0 FTE in this year. ' : '') + (t == null ? '' : 'Funded ' + f2(v[2]) + ' FTE, target ' + f2(t) + (miss ? ': ' + f2(Math.abs(v[2] - t)) + (miss === ' short' ? ' short' : ' over') : ': met') + '.');
+    return '<span class="c' + (all ? ' all' : v[0] > 1 + 1e-9 ? ' over' : '') + miss + (S.lit[m.id + ':' + y] ? ' lit' : '') + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><span>' + f2(v[0]) + '</span>' +
+      (v[1] > 0 ? '<span class="sub unf">' + f2(v[1]) + ' unf.</span>' : '') +
+      (all || isColl(m) ? '' : '<input type="text" inputmode="decimal" class="tgt" data-target="' + m.id + ':' + y + '" data-key="target:' + m.id + ':' + y + '" value="' + (t == null ? '' : esc(t)) + '" placeholder="target" aria-label="' + esc(personName(m)) + ' year ' + (y + 1) + ' funded FTE target">') + '</span>';
+  };
   const rows = P.members.map(m => {
     const r = c.people[m.id] || { per_year: [], total: [0, 0, 0] };
     return '<span class="n"><span class="who">' + esc(personName(m)) + '</span><span class="sub">' + esc(idRole(m)) + '</span></span>' +
-      Array.from({ length: ny }, (_, y) => cell(r.per_year[y] || [0, 0, 0], m.id, y)).join('') + cell(r.total, m.id, ny, true);
+      Array.from({ length: ny }, (_, y) => cell(r.per_year[y] || [0, 0, 0], m, y)).join('') + cell(r.total, m, ny, true);
   }).join('');
+  const boxes = P.assignments.filter(a => a.fill).length;
+  const note = S.fillNote && S.fillNote.pid === S.pid ? '<div class="fillnote"><div class="row" style="justify-content:space-between"><b>' + esc(S.fillNote.head) + '</b><button type="button" class="btn icon" data-fillnote="close" aria-label="Close the Fill note">✕</button></div>' +
+    (S.fillNote.notes.length ? '<ul>' + S.fillNote.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>' : '') + '</div>' : '';
   // project total per year = the sum of the people's rounded yearly figures (as in the tables); all years: the engine's total
   const yearSum = y => P.members.reduce((a, m) => a + (((c.people[m.id] || {}).per_year || [])[y] || [0])[0], 0);
   const totals = '<span class="n"><b>Project</b></span>' + Array.from({ length: ny }, (_, y) => '<span class="c"><b>' + f2(yearSum(y)) + '</b></span>').join('') +
     '<span class="c all">' + f2((c.project_total || [0])[0]) + '</span>';
-  return '<div class="card"><h2 class="h2">Effort per person (FTE)</h2><p class="hint" style="margin:0 0 8px">Each cell: total, with the unfunded part of it beside it. A year over 1.0 FTE is in red. Cells that just changed light up.</p>' +
+  return '<div class="card"><div class="row" style="justify-content:space-between"><h2 class="h2">Effort per person (FTE)</h2>' +
+    (P.members.length ? '<button type="button" class="btn" data-runfill="1" title="' + esc(boxes ? 'Choose the weeks of the ' + boxes + ' weeks box' + (boxes === 1 ? '' : 'es') + ' holding ? to meet the targets' : 'No weeks box holds ? yet') + '">Fill ? weeks' + (boxes ? ' (' + boxes + ')' : '') + '</button>' : '') + '</div>' +
+    '<p class="hint" style="margin:0 0 8px">Each cell: total, with the unfunded part of it beside it. A year over 1.0 FTE is in red. Cells that just changed light up. The box under each year is that person\'s funded FTE target for the year, if any' + info(HELP.target) + '</p>' +
     '<div class="scroll"><div class="rgrid" style="' + cols + '">' + head + rows + (P.members.length ? totals : '') + '</div></div>' +
-    (P.members.length ? '' : '<p class="hint">No team members yet.</p>') + '</div>';
+    (P.members.length ? '' : '<p class="hint">No team members yet.</p>') + note + '</div>';
 }
 
 function viewChecks() {
@@ -1560,6 +1578,21 @@ function wire() {
   });
   app.querySelectorAll('[data-move]').forEach(b => b.onclick = () => moveBy(S.sel, +b.dataset.move));
   app.querySelectorAll('[data-unassign]').forEach(b => b.onclick = () => attempt(() => change('deleteAssignment', +b.dataset.unassign)));
+  // a funded FTE target: the member's targets, one per year (empty: none that year)
+  app.querySelectorAll('input[data-target]').forEach(el => el.onchange = () => {
+    const [mid, y] = el.dataset.target.split(':').map(Number), m = memberById(mid), ny = S.P.proposal.n_years;
+    const t = Array.from({ length: ny }, (_, i) => ((m.targets || [])[i] ?? null));
+    t[y] = el.value.trim() === '' ? null : num(el.value);
+    if (t[y] === null && el.value.trim() !== '') { toast('A target is a number of FTE, such as 0.25, or empty for none.'); el.value = ''; return; }
+    saveFields('member', mid, m.version, { targets: t });
+  });
+  app.querySelectorAll('[data-runfill]').forEach(b => b.onclick = () => attempt(async () => {
+    const out = await change('fill', S.pid);
+    const head = 'Fill chose the weeks of ' + out.filled + ' box' + (out.filled === 1 ? '' : 'es') + (out.notes.length ? '. Needs a look:' : '. Every target is met.');
+    S.fillNote = { pid: S.pid, head, notes: out.notes }; render();
+    toast(head, !out.notes.length);
+  }));
+  app.querySelectorAll('[data-fillnote]').forEach(b => b.onclick = () => { S.fillNote = null; render(); });
   app.querySelectorAll('[data-delnl]').forEach(b => b.onclick = () => attempt(() => change('deleteNonlabor', +b.dataset.delnl)));
   app.querySelectorAll('[data-restore]').forEach(b => b.onclick = () => attempt(async () => {
     const s = S.snaps.find(x => x.id === +b.dataset.restore);

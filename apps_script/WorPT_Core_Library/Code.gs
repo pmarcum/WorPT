@@ -14,7 +14,7 @@
  *   everyone else signs in with Google and types WORPT_ACCESS_CODE once (remembered until it changes)
  * Emails are compared ignoring capitals; separate them with commas.
  */
-const WORPT_CORE_LIBRARY_VERSION = 3;
+const WORPT_CORE_LIBRARY_VERSION = 4;
 const WORPT_REPO_RAW = 'https://raw.githubusercontent.com/pmarcum/WorPT/';
 
 function getCoreVersion() { return WORPT_CORE_LIBRARY_VERSION; }
@@ -182,6 +182,7 @@ const ROUTES = {
   addAssignment:    (id, b)       => ['post', '/api/items/' + _id_(id) + '/assignments', b],
   updateAssignment: (id, b)       => ['patch', '/api/assignments/' + _id_(id), b],
   deleteAssignment: (id)          => ['delete', '/api/assignments/' + _id_(id)],
+  fill:             (pid)         => ['post', '/api/proposals/' + _id_(pid) + '/fill', {}],
   addNonlabor:      (pid, b)      => ['post', '/api/proposals/' + _id_(pid) + '/nonlabor', b],
   updateNonlabor:   (id, b)       => ['patch', '/api/nonlabor/' + _id_(id), b],
   deleteNonlabor:   (id)          => ['delete', '/api/nonlabor/' + _id_(id)],
