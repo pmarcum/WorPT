@@ -13,32 +13,32 @@
 -->
 <style>
 :root{
-  --bg:#0f0f11; --surface:#17171a; --surface2:#131316; --border:#2a2a30; --border2:#353540; --line:#222228;
-  --text:#e8e8f0; --muted:#a0a0ae; --accent:#7eb8f7; --accent2:#f7c97e; --accent3:#7ef7c2; --red:#f77e7e; --parent:#c9a7ff;
+  --bg:#f4f1ea; --surface:#ffffff; --surface2:#fbfaf7; --border:#e7e2d8; --border2:#d6cfc2; --line:#efebe3;
+  --text:#2b2823; --muted:#6b665c; --accent:#0f766e; --accent-dark:#0b5f58; --accent2:#b45309; --accent3:#15803d; --red:#b91c1c; --parent:#7c4daa;
   --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:13px;line-height:1.4}
-a{color:var(--accent)} a:hover{color:#a0ccff}
+a{color:var(--accent)} a:hover{color:var(--accent-dark)}
 button,input,select,textarea{font:inherit;color:inherit}
-input,select,textarea{background:var(--bg);border:1px solid var(--border2);border-radius:5px;padding:6px 8px;color:var(--text)}
-/* Drop-down lists open in the computer's own colors on some systems (often white on Windows), which made light
-   option text invisible: tell the browser the page is dark, and give the options their own colors. */
-html{color-scheme:dark}
-option{background:#1b1b20;color:var(--text)}
+input,select,textarea{background:#fff;border:1px solid var(--border2);border-radius:5px;padding:6px 8px;color:var(--text)}
+/* Drop-down lists open in the computer's own colors on some systems: tell the browser the page is light, and give
+   the options their own colors. */
+html{color-scheme:light}
+option{background:#fff;color:var(--text)}
 option:disabled{color:var(--muted)}
 input[data-num]{font-family:var(--mono);width:68px}
 input[type=checkbox],input[type=radio]{width:17px;height:17px;accent-color:var(--accent)}
 textarea{width:100%;min-height:54px;resize:vertical}
-::placeholder{color:#8a8a98;opacity:1}
+::placeholder{color:#9a9488;opacity:1}
 input:disabled,select:disabled,textarea:disabled{opacity:.6}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .btn{padding:7px 12px;min-height:34px;border-radius:5px;border:1px solid var(--border2);background:transparent;cursor:pointer;font-family:var(--mono);font-size:11px}
-.btn:hover{background:rgba(255,255,255,.05)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
-.btn.primary:hover{background:#a0ccff}
+.btn:hover{background:rgba(0,0,0,.04)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.primary:hover{background:var(--accent-dark)}
 .btn.closer{font-size:13px;padding:8px 18px;min-height:38px}
-.btn.danger{border-color:#5a3030;color:#f7a0a0}
+.btn.danger{border-color:#e8b4b4;color:var(--red)}
 .btn.icon{width:32px;min-height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;color:var(--muted)}
 .btn:disabled{opacity:.45;cursor:default}
 .topbar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:8px 18px;background:var(--surface);border-bottom:1px solid var(--border)}
@@ -51,11 +51,11 @@ input:disabled,select:disabled,textarea:disabled{opacity:.6}
 .logo .words .versions{font-family:var(--mono);font-size:9px;cursor:help}
 .nav{display:flex;gap:4px;flex-wrap:wrap}
 .nav button,.tabs button{padding:7px 14px;min-height:34px;border-radius:5px;border:0;background:transparent;color:var(--muted);cursor:pointer;font-family:var(--mono);font-size:12px}
-.nav button[aria-current=page],.tabs button[aria-current=page]{background:rgba(126,184,247,.14);color:var(--accent)}
+.nav button[aria-current=page],.tabs button[aria-current=page]{background:rgba(15,118,110,.10);color:var(--accent)}
 .nav button:hover,.tabs button:hover{color:var(--text)}
 .top-right{margin-left:auto;display:flex;gap:14px;align-items:center;font-family:var(--mono);font-size:11px;color:var(--muted)}
 #save.saving{color:var(--accent2)} #save.saved{color:var(--accent3)}
-.banner{padding:8px 18px;background:#2a2410;border-bottom:1px solid #4a3f1a;color:#f7e0a8;font-size:12px}
+.banner{padding:8px 18px;background:#fef3c7;border-bottom:1px solid #f3d58a;color:#7c4a03;font-size:12px}
 .wrap{padding:14px 18px}
 .ptitle{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin:2px 0 10px}
 .ptitle h1{margin:0;font-size:17px;font-weight:600}
@@ -82,10 +82,10 @@ label.f input,label.f select,label.f textarea{font-size:13px}
 /* proposals */
 .plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 .pcard{display:flex;flex-direction:column;gap:6px;text-align:left;padding:14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);cursor:pointer;min-height:110px}
-.pcard:hover{border-color:var(--border2);background:#1b1b1f}
+.pcard:hover{border-color:var(--border2);background:var(--surface2)}
 .pcard b{font-size:14px}
 /* plan */
-.btn.on{border-color:var(--accent);background:rgba(126,184,247,.14);color:var(--accent)}
+.btn.on{border-color:var(--accent);background:rgba(15,118,110,.10);color:var(--accent)}
 .sg-head,.sg-row{display:grid;align-items:center}
 #plan-scroll{container-type:inline-size;overflow:auto;max-height:max(340px,calc(100vh - 150px))}
 #plan-scroll .sg-head{position:sticky;top:0;z-index:6;background:var(--surface)}
@@ -106,25 +106,25 @@ label.f input,label.f select,label.f textarea{font-size:13px}
 .sg-h{font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--muted);padding:4px;text-transform:uppercase}
 .sg-h.c{text-transform:none;text-align:center;line-height:1.3;letter-spacing:0}
 .sg-h.c b{color:var(--text)}
-.sg-row{height:24px;border-top:1px solid #1e1e23;user-select:none}
+.sg-row{height:24px;border-top:1px solid var(--line);user-select:none}
 .sg-row.cat{height:28px;border-top-color:var(--border)}
-.sg-row.open{background:rgba(126,184,247,.06)}
+.sg-row.open{background:rgba(15,118,110,.06)}
 .sg-lab{font-family:var(--mono);font-size:11px;color:var(--accent);padding:0 4px}
 .sg-title{text-align:left;border:0;background:transparent;cursor:pointer;padding:2px 4px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .sg-title.described{text-decoration:underline dotted;text-decoration-thickness:1px;text-underline-offset:3px}  /* has a description: hover to read it */
 .sg-title:hover{color:var(--accent)}
 .sg-title .ptag{display:inline-block;font-size:10.5px;font-weight:600;color:var(--accent);border:1px solid var(--border2);border-radius:8px;padding:0 5px;margin-right:5px;vertical-align:1px}  /* a paper's number and finish */
 .sg-row.cat .sg-title{font-weight:600;color:var(--accent2)}
-/* what holds other items, at a glance: task categories gold, tasks with subtasks lavender (their bars too), the rest white */
+/* what holds other items, at a glance: task categories amber, tasks with subtasks purple (their bars too), the rest teal */
 .sg-row.parent .sg-title{font-weight:600;color:var(--parent)}
 .sg-row .sg-title:hover{color:var(--accent)}
 .sg-cell{display:flex;align-items:center;justify-content:center;gap:1px}
 /* problems from Checks, marked on the plan (hover one to read it) */
-.sg-lab .bad{color:#fff;background:#c9392f;border-radius:3px;padding:1px 4px;cursor:help}
-.sg-cell.bad input.wk{border-color:#ff7b72;box-shadow:inset 0 0 0 1px #ff7b72}
-.sg-h.c.bad .who i,.sg-h.c.bad b{color:#ff7b72}
+.sg-lab .bad{color:#fff;background:var(--red);border-radius:3px;padding:1px 4px;cursor:help}
+.sg-cell.bad input.wk{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.sg-h.c.bad .who i,.sg-h.c.bad b{color:var(--red)}
 .sg-h.c.bad{cursor:help}
-.sg-head .tl .over{position:absolute;bottom:0;height:4px;background:#ff7b72;border-radius:2px;cursor:help;z-index:1}
+.sg-head .tl .over{position:absolute;bottom:0;height:4px;background:var(--red);border-radius:2px;cursor:help;z-index:1}
 .sg-sum{text-align:center;font-family:var(--mono);font-size:11px;color:var(--muted)}
 .unf{font-family:var(--mono);font-size:10px;color:var(--accent2);padding-left:3px;white-space:nowrap}
 .sub.unf{padding-left:0;color:var(--accent2)}
@@ -137,25 +137,25 @@ label.f input,label.f select,label.f textarea{font-size:13px}
 .sg-ctl .btn{min-height:26px;padding:3px 8px}
 .sg-ctl .h2{margin:0 6px 0 0}
 .sg-ctl .sg-h{padding:4px 4px 4px 0}
-input.wk{width:34px;padding:1px 3px;text-align:right;font-size:11px;line-height:1.2;border-color:#2a2a30}
-input.wk.on{border-color:#4a6a90}
+input.wk{width:34px;padding:1px 3px;text-align:right;font-size:11px;line-height:1.2;border-color:var(--border2)}
+input.wk.on{border-color:#5ead9f}
 input.wk.fill,.fillnum{color:var(--accent2)}                                /* weeks chosen by Fill */
-.star{border:0;background:transparent;cursor:pointer;padding:0 1px;font-size:12px;color:#4a4a55}
+.star{border:0;background:transparent;cursor:pointer;padding:0 1px;font-size:12px;color:#c9c2b5}
 .star.lead{color:var(--accent2)} .star.none{color:transparent;cursor:default}
 .tl{position:relative;height:100%;display:grid}
 .tl.cal{background-image:var(--calbg)}
 .tl.leaf{touch-action:none}
 .sg-head .tl{height:auto}
-.yh{grid-column:span 4;text-align:center;font-family:var(--mono);font-size:11px;padding:3px 0;border-left:1px solid #5a5a68}
-.qh{text-align:center;font-family:var(--mono);font-size:10px;color:var(--muted);padding:2px 0 5px;border-left:1px solid #454552}
-.qh.y{border-left-color:#5a5a68}
+.yh{grid-column:span 4;text-align:center;font-family:var(--mono);font-size:11px;padding:3px 0;border-left:1px solid #b8b0a1}
+.qh{text-align:center;font-family:var(--mono);font-size:10px;color:var(--muted);padding:2px 0 5px;border-left:1px solid #cfc8bb}
+.qh.y{border-left-color:#b8b0a1}
 .bar{position:absolute;pointer-events:none;display:flex;align-items:center;padding:0 8px;font-family:var(--mono);font-size:11px;white-space:nowrap;overflow:visible}
-.bar.leaf{top:17%;bottom:17%;border-radius:5px;background:rgba(126,184,247,.55);box-shadow:inset 5px 0 0 rgba(255,255,255,.5),inset -5px 0 0 rgba(255,255,255,.5)}
-.bar.leaf.sub{background:rgba(126,184,247,.42)}
+.bar.leaf{top:17%;bottom:17%;border-radius:5px;background:rgba(15,118,110,.55);box-shadow:inset 5px 0 0 rgba(255,255,255,.55),inset -5px 0 0 rgba(255,255,255,.55)}
+.bar.leaf.sub{background:rgba(15,118,110,.40)}
 .bar.leaf.picked{outline:2px solid var(--text);outline-offset:1px}
 .bar.leaf.replaced{opacity:.3}
-.bar.parent{top:28%;bottom:28%;border-radius:4px;background:rgba(201,167,255,.14);border:1px dashed rgba(201,167,255,.6)}
-.bar.cat{top:40%;bottom:40%;border-radius:3px;background:rgba(247,201,126,.55);box-shadow:-2px 0 0 rgba(247,201,126,.9),2px 0 0 rgba(247,201,126,.9)}
+.bar.parent{top:28%;bottom:28%;border-radius:4px;background:rgba(124,77,170,.10);border:1px dashed rgba(124,77,170,.6)}
+.bar.cat{top:40%;bottom:40%;border-radius:3px;background:rgba(180,83,9,.45);box-shadow:-2px 0 0 rgba(180,83,9,.85),2px 0 0 rgba(180,83,9,.85)}
 .tsum{display:flex;gap:10px;align-items:flex-start}
 .tsum textarea{flex:1 1 240px}
 .rolepick{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}.rolepick select{width:150px}.rolepick input{width:120px}
@@ -170,8 +170,8 @@ input.wk.fill,.fillnum{color:var(--accent2)}                                /* w
 .info{display:inline-block;margin-left:5px;color:var(--muted);cursor:help;font-size:12px;line-height:1;text-transform:none;letter-spacing:0}  /* hover for help */
 .info:hover,.info:focus{color:var(--accent);outline:none}
 .sg-details .timeline{gap:6px}
-.sg-details{margin:4px 0 12px 52px;max-width:840px;background:#1b2332;border:1px solid #3d5a80;box-shadow:0 6px 18px rgba(0,0,0,.45)}
-.badge{font-family:var(--mono);font-size:12px;color:var(--accent);padding:3px 8px;border:1px solid #2a3a50;border-radius:4px}
+.sg-details{margin:4px 0 12px 52px;max-width:840px;background:#f3f8f7;border:1px solid #5ead9f;box-shadow:0 6px 18px rgba(60,50,30,.18)}
+.badge{font-family:var(--mono);font-size:12px;color:var(--accent);padding:3px 8px;border:1px solid #bfdcd8;border-radius:4px}
 .level{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 fieldset{border:1px solid var(--border);border-radius:6px;padding:10px 12px;margin:0}
 legend{font-size:11px;color:var(--muted);padding:0 4px}
@@ -182,33 +182,33 @@ legend{font-size:11px;color:var(--muted);padding:0 4px}
 .sub{font-family:var(--mono);font-size:10px;color:var(--muted)}
 .rgrid{display:grid;gap:2px;min-width:330px}
 .rgrid .c{display:flex;justify-content:flex-end;align-items:baseline;flex-wrap:wrap;column-gap:6px;padding:6px 4px;border-top:1px solid var(--line);font-family:var(--mono);font-size:12px;border-radius:4px;transition:background .5s}
-.rgrid .c.all{background:rgba(255,255,255,.03);font-weight:600}
-.rgrid .c.lit{background:rgba(126,247,194,.22)}
+.rgrid .c.all{background:rgba(0,0,0,.03);font-weight:600}
+.rgrid .c.lit{background:rgba(21,128,61,.15)}
 .rgrid .n{padding:6px 4px;border-top:1px solid var(--line);min-width:0;display:flex;align-items:baseline;gap:8px}
 .rgrid .n .who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rgrid .c.over>span:first-child{color:#ff7b72;font-weight:700}
+.rgrid .c.over>span:first-child{color:var(--red);font-weight:700}
 .rgrid .hd{font-family:var(--mono);font-size:10px;color:var(--muted);padding:4px;text-align:right}
 .rgrid input.tgt{width:52px;padding:1px 4px;font-size:11px;text-align:right;flex-basis:100%;margin-left:auto;max-width:60px}
-.rgrid .c.short{box-shadow:inset 0 0 0 1px #e0a050;background:rgba(247,201,126,.10)}     /* funded FTE under its target */
-.rgrid .c.above{box-shadow:inset 0 0 0 1px #c9a7ff;background:rgba(201,167,255,.10)}     /* funded FTE over its target */
+.rgrid .c.short{box-shadow:inset 0 0 0 1px var(--accent2);background:rgba(180,83,9,.08)}     /* funded FTE under its target */
+.rgrid .c.above{box-shadow:inset 0 0 0 1px var(--parent);background:rgba(124,77,170,.08)}     /* funded FTE over its target */
 .fillnote{margin:10px 0 0;padding:8px 10px;border:1px solid var(--border2);border-radius:6px;font-size:12px}
 .fillnote ul{margin:6px 0 0;padding-left:18px}
 .checks{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
 .checks li{display:flex;gap:8px;align-items:baseline;line-height:1.45}
-.checks .where{font-family:var(--mono);font-size:10px;color:var(--bg);background:var(--accent2);border-radius:3px;padding:1px 5px;white-space:nowrap}
-.checks .where.fix{background:#f7a07e}
+.checks .where{font-family:var(--mono);font-size:10px;color:#fff;background:var(--accent2);border-radius:3px;padding:1px 5px;white-space:nowrap}
+.checks .where.fix{background:var(--red)}
 /* tables */
 table.t{border-collapse:collapse;width:100%}
 table.t th{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500;text-align:left;padding:6px;border-bottom:1px solid var(--border)}
 table.t td{padding:6px;border-top:1px solid var(--line);vertical-align:top}
 table.t td.num{text-align:right;font-family:var(--mono)}
 .scroll{overflow-x:auto}
-.pv{background:#fff;border-radius:6px;padding:14px;margin-bottom:6px;overflow:auto;text-align:center}
+.pv{background:#fff;border:1px solid var(--border);border-radius:6px;padding:14px;margin-bottom:6px;overflow:auto;text-align:center}
 .pv img{display:block;margin:0 auto 10px;max-width:100%;height:auto}
 .pv-msg{padding:22px 14px;border:1px dashed var(--border);border-radius:6px;margin-bottom:6px}
 pre.latex{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:12px;overflow:auto;max-height:65vh;font-size:11.5px;line-height:1.45;white-space:pre}
 .tlist button{display:block;width:100%;text-align:left;padding:8px 10px;min-height:34px;border-radius:5px;border:1px solid transparent;background:transparent;cursor:pointer}
-.tlist button[aria-current=true]{background:rgba(126,184,247,.10);border-color:#2a3a50}
+.tlist button[aria-current=true]{background:rgba(15,118,110,.08);border-color:#bfdcd8}
 .tlist .sub{display:block}
 i.untitled{color:var(--muted)}
 .tlist .grp{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:16px 0 6px;padding:10px 10px 0;border-top:1px solid var(--border2)}
@@ -221,18 +221,18 @@ i.untitled{color:var(--muted)}
 .ttext .note{font-size:11px;color:var(--muted);margin-top:4px}
 .ttext .changed{color:var(--accent2)}
 /* modal and toast */
-#modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:8vh 16px;z-index:50;overflow:auto}
+#modal{position:fixed;inset:0;background:rgba(40,35,25,.45);display:flex;align-items:flex-start;justify-content:center;padding:8vh 16px;z-index:50;overflow:auto}
 #modal[hidden]{display:none}
 .dialog{background:var(--surface);border:1px solid var(--border2);border-radius:10px;padding:18px;width:min(560px,100%);display:flex;flex-direction:column;gap:12px}
 .dialog h2{margin:0;font-size:15px}
 .dialog .actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .compare{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .compare div{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px;white-space:pre-wrap;word-break:break-word}
-#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);max-width:min(640px,92vw);background:#2a1618;border:1px solid #5a3030;color:#f7c0c0;padding:10px 14px;border-radius:8px;z-index:60;line-height:1.5}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);max-width:min(640px,92vw);background:#fdecec;border:1px solid #e8b4b4;color:#7f1d1d;padding:10px 14px;border-radius:8px;z-index:60;line-height:1.5}
 #toast[hidden]{display:none}
 .nav button.back{color:var(--accent);box-shadow:inset 0 0 0 1px var(--border2)}
-.nav button.back:hover{background:rgba(126,184,247,.10);color:var(--accent)}
-#toast.ok{background:#14261e;border-color:#245a40;color:#bff0d8}
+.nav button.back:hover{background:rgba(15,118,110,.08);color:var(--accent)}
+#toast.ok{background:#e8f5ee;border-color:#a7d7be;color:#14532d}
 @media (max-width:700px){.top-right{margin-left:0}.pgrid{grid-template-columns:minmax(0,1fr) 40px minmax(0,1.3fr) minmax(0,1.2fr) 34px}}
 </style>
 </head>
@@ -894,11 +894,11 @@ const ywText = i => { const [y, w] = yw(i); return 'Y' + y + ' W' + w; };
 const calBg = w => {
   const d = 1 / (window.devicePixelRatio || 1), q = 13 * w, px = v => +v.toFixed(4) + 'px';
   const line = (c, at) => c + ' ' + px(at) + ' ' + px(at + d);
-  return '--calbg:repeating-linear-gradient(to right,' + line('#5a5a68', 0) + ',transparent ' + px(d) + ' ' + px(52 * w) + '),' +
-    'repeating-linear-gradient(to right,' + line('#454552', 0) + ',transparent ' + px(d) + ' ' + px(q) + '),' +
-    'repeating-linear-gradient(to right,transparent 0 ' + px(5 * w) + ',' + line('#33333d', 5 * w) + ',transparent ' + px(5 * w + d) + ' ' + px(9 * w) + ',' +
-    line('#33333d', 9 * w) + ',transparent ' + px(9 * w + d) + ' ' + px(q) + '),' +
-    'repeating-linear-gradient(to right,' + line('#26262d', 0) + ',transparent ' + px(d) + ' ' + px(w) + ')';
+  return '--calbg:repeating-linear-gradient(to right,' + line('#b8b0a1', 0) + ',transparent ' + px(d) + ' ' + px(52 * w) + '),' +
+    'repeating-linear-gradient(to right,' + line('#cfc8bb', 0) + ',transparent ' + px(d) + ' ' + px(q) + '),' +
+    'repeating-linear-gradient(to right,transparent 0 ' + px(5 * w) + ',' + line('#e2dcd0', 5 * w) + ',transparent ' + px(5 * w + d) + ' ' + px(9 * w) + ',' +
+    line('#e2dcd0', 9 * w) + ',transparent ' + px(9 * w + d) + ' ' + px(q) + '),' +
+    'repeating-linear-gradient(to right,' + line('#efebe3', 0) + ',transparent ' + px(d) + ' ' + px(w) + ')';
 };
 // CSS pixels a week that make a whole number of screen pixels: at least `css`, or (fit) at most `css`
 const weekPx = (css, fit) => { const r = window.devicePixelRatio || 1, n = fit ? Math.floor(css * r) : Math.round(css * r); return Math.max(1, n) / r; };
@@ -993,8 +993,8 @@ function viewPlan() {
     '<span class="hint" style="margin:0;flex:1;min-width:260px">Drag across a task\'s row to draw its bar, week by week; drag a bar\'s ends (the cursor becomes ↔) to lengthen or shorten it, or its middle to move it; click a bar and press Delete to remove it. A click beside a bar changes nothing; drawing a new bar beside one asks before replacing it. ' +
     'Undo (' + KEYS.undo + ') takes back your last change, one at a time; Redo (' + KEYS.redo + ') puts it back. ' +
     'Once the proposal is submitted, a full editor can freeze the work plan (❄ Freeze, beside the tabs), so nothing in it changes by accident. ' +
-    (cols ? 'Type weeks straight into a person\'s column (a gray (2) is weeks they get through "team"); ★ makes them the task lead. ' : '') + 'Click a title for its details; Close (or Return, or Esc) hides them. Titles in <b style="color:var(--accent2)">gold</b> are task categories, ' +
-    'in <b style="color:var(--parent)">lavender</b> tasks with subtasks; the others hold the effort. ' +
+    (cols ? 'Type weeks straight into a person\'s column (a gray (2) is weeks they get through "team"); ★ makes them the task lead. ' : '') + 'Click a title for its details; Close (or Return, or Esc) hides them. Titles in <b style="color:var(--accent2)">amber</b> are task categories, ' +
+    'in <b style="color:var(--parent)">purple</b> tasks with subtasks; the others hold the effort. ' +
     'The FTE column keeps a running total for each row as you go: a task\'s own effort, a task with subtasks its subtasks\' (in italics), a task category its tasks\' (in bold). ' +
     'Problems listed under Checks are marked in red on the plan; hover a mark to read it.</span></div></section>' +
     '<div class="cols" style="margin-top:14px"><div style="flex:2 1 520px;min-width:0">' + viewRipple() + '</div><div style="flex:1 1 300px;min-width:0">' + viewChecks() + '</div></div>';
@@ -1108,7 +1108,7 @@ const HELP = {
     'The one exception is a paper (an item titled "Paper: title"): its description is printed after its title in the list of planned papers (\\listplannedpapers). It is LaTeX, like the titles.',
   timeline: 'Or drag its bar on the calendar (click the bar and press Delete to remove it). A year has 52 weeks: Q1 is weeks 1–13, Q2 14–26, Q3 27–39, Q4 40–52.',
   get weeks() { return 'Each person\'s effort on this item paid by this proposal, in weeks (a collaborator\'s weeks are all unfunded). The green figure beside it is those weeks in FTE, counted over the whole item (weeks ÷ ' + ((S.P && S.P.proposal.weeks_per_fte) || 52) + '), updated as you type; the panel below the calendar shows how it lands in each year once saved.\n\n' + HELP.fill; },
-  target: 'Optional: the funded FTE you have money for, for this person in this year (usually from the budget). Fill ? weeks chooses the weeks of the boxes holding ? so each person\'s funded FTE meets these targets. A target counts as met when the funded FTE, rounded as in the tables, equals it. A cell outlined in amber is short of its target; outlined in lavender, over it; hover for the gap. Collaborators are always unfunded, so they have no target. Unfunded weeks are not counted against a target.',
+  target: 'Optional: the funded FTE you have money for, for this person in this year (usually from the budget). Fill ? weeks chooses the weeks of the boxes holding ? so each person\'s funded FTE meets these targets. A target counts as met when the funded FTE, rounded as in the tables, equals it. A cell outlined in amber is short of its target; outlined in purple, over it; hover for the gap. Collaborators are always unfunded, so they have no target. Unfunded weeks are not counted against a target.',
   fill: 'A weeks box takes one of three things:\n• 3: three funded weeks, kept as typed.\n• ?: Fill chooses the funded weeks.\n• ?5-10: Fill chooses from 5 to 10 funded weeks (for the whole item).\nFill aims for each person\'s funded FTE targets; the weeks it chooses show in amber, and the ? comes back when you click in the box. Unfunded weeks stay as typed, on top. Until Fill is run, a ? counts as 0 weeks.',
   unfunded: 'Effort on this item not paid by this proposal, in weeks, on top of the funded weeks: 1.0 funded week and 0.5 unfunded week is 1.5 weeks of effort in all. A collaborator\'s weeks are all unfunded.'
 };
@@ -1413,7 +1413,7 @@ function viewSettings() {
     '<div class="row" style="align-items:center"><span>Work plan ID</span><code id="wp-id" style="font-family:var(--mono);padding:4px 8px;border:1px solid var(--border2);border-radius:5px">' + esc(p.id) + '</code>' +
     '<button type="button" class="btn" data-act="copyId">Copy</button></div>' +
     '<p class="hint" style="margin-top:0">gooTeX uses this ID to bring this work plan\'s tables into a document.</p></div>' +
-    (can ? '<div class="card stack" style="flex:1 1 300px;border-color:#5a3030"><h2 class="h2">Delete this work plan</h2><p style="margin:0;line-height:1.5">Deletes the whole work plan for everyone (WorPT keeps a copy in its records). Type the title exactly to confirm.</p>' +
+    (can ? '<div class="card stack" style="flex:1 1 300px;border-color:#e8b4b4"><h2 class="h2">Delete this work plan</h2><p style="margin:0;line-height:1.5">Deletes the whole work plan for everyone (WorPT keeps a copy in its records). Type the title exactly to confirm.</p>' +
       '<input id="del-title" aria-label="Type the title to confirm" placeholder="' + esc(p.title) + '"><div><button type="button" class="btn danger" data-act="deleteProposal">Delete work plan</button></div></div>' : '') + '</div>';
 }
 
