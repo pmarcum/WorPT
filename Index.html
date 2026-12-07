@@ -240,7 +240,7 @@ i.untitled{color:var(--muted)}
   <a class="logo" href="https://github.com/pmarcum/WorPT" target="_blank" rel="noopener" title="WorPT on GitHub"><img src="https://raw.githubusercontent.com/pmarcum/WorPT/main/images/worpt-logo-dark.png" alt="WorPT" width="75" height="46"><span class="words"><b><i>Wor</i>k <i>P</i>lan <i>T</i>ool</b><span>for proposals</span><span id="versions" class="versions"></span></span></a>
   <nav class="nav" aria-label="Main">
     <button type="button" data-go="proposals">Proposal Work Plans</button>
-    <button type="button" data-go="people">People &amp; profiles</button>
+    <button type="button" data-go="people" title="Everyone's profile (name, email, institution, US or not), shared by every work plan they are on. Add people here before putting them on a team.">People &amp; profiles</button>
   </nav>
   <div class="top-right"><span id="save" aria-live="polite"></span><span id="who"></span></div>
 </header>
@@ -514,6 +514,7 @@ function setNav(view) {
   document.querySelectorAll('[data-go]').forEach(b => b.setAttribute('aria-current', b.dataset.go === view ? 'page' : 'false'));
   const list = $('[data-go=proposals]'), inPlan = view === 'proposal';
   list.textContent = inPlan ? '← All Proposal Work Plans' : 'Proposal Work Plans';
+  list.title = inPlan ? 'Back to the list of all the work plans you are on.' : 'The work plans you are on (admins see all of them). Open one, or start a new one.';
   list.classList.toggle('back', inPlan);
 }
 function go(view) {
