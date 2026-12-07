@@ -247,6 +247,8 @@ i.untitled{color:var(--muted)}
 .ttext textarea{width:100%;min-height:70px;margin-top:6px;font-family:var(--mono);font-size:12px}
 .ttext .note{font-size:11px;color:var(--muted);margin-top:4px}
 .ttext .changed{color:var(--accent2)}
+.ttext.macros summary{cursor:pointer}
+.ttext.macros textarea{min-height:110px}
 /* modal and toast */
 #modal{position:fixed;inset:0;background:rgba(40,35,25,.45);display:flex;align-items:flex-start;justify-content:center;padding:8vh 16px;z-index:50;overflow:auto}
 #modal[hidden]{display:none}
@@ -1401,7 +1403,7 @@ function viewTables() {
     '<div class="row" style="margin-bottom:8px"><b>' + esc(TABLE_NAMES[S.table][0]) + '</b><span class="sub">' + esc(S.table) + (S.table === 'worpt' ? '.sty' : '.tex') + '</span><button type="button" title="Copy this table\'s LaTeX to paste by hand. gooTeX fetches the tables by itself." class="btn primary" style="margin-left:auto" data-act="copyTable">Copy LaTeX</button></div>' +
     (here && S.texts ? viewText(here, 'description') + (here.caption != null ? viewText(here, 'caption') : '') : '') +
     (out.checks && out.checks.length ? '<ul class="checks" style="margin-bottom:8px">' + out.checks.map(k => '<li><span class="where ' + esc(k.level) + '">' + esc(k.item) + '</span><span>' + esc(k.message) + '</span></li>').join('') + '</ul>' : '') +
-    viewPreview(out) + '<pre class="latex" id="latex">' + esc(out.latex) + '</pre>';
+    viewMacros(out) + viewPreview(out) + '<pre class="latex" id="latex">' + esc(out.latex) + '</pre>';
   return '<div class="cols"><div class="card tlist" style="flex:1 1 240px;max-width:320px">' + reviewedNote() + list + '<p class="hint">These are the tables gooTeX will pull in, and worpt.sty, which each document loads once (last in its preamble).</p></div>' +
     '<div class="card" style="flex:3 1 520px;min-width:0">' + right + '</div></div>';
 }
@@ -1446,6 +1448,17 @@ async function loadTable(name, quiet) {
 }
 // The table's picture, made by the server at twice screen resolution: shown at its true size (half its pixels), with
 // the white page around the table trimmed off. The text under it says which document class it was made in.
+// The work plan's macros box: its proposal's own commands (\\newcommand lines and the like), put in the preamble of the
+// preview pictures here, so a table whose text uses them can be drawn. Not used anywhere else (gooTeX documents have
+// their own preamble). Open when the box has something in it, or when a preview stopped at a command LaTeX doesn't know.
+function viewMacros(out) {
+  if (S.table === 'worpt') return '';
+  const m = S.P.proposal.macros || '', open = !!m.trim() || (out.preview && out.preview.undefined);
+  return '<details class="ttext macros"' + (open ? ' open' : '') + '><summary class="lab">This proposal\'s macros (for the previews here)' + (m.trim() ? ((n => ' · ' + n + (n === 1 ? ' line' : ' lines'))(m.split('\n').filter(l => l.trim()).length)) : '') + '</summary>' +
+    '<p class="note">If a table\'s text uses your proposal\'s own commands (defined in your proposal.sty or preamble), paste their definitions here, such as <code>\\newcommand\\survey{Roman HLWAS}</code>, so the previews can draw it. Used only for the previews on this tab, for every table of this work plan; your document keeps its own. Up to 20,000 characters.</p>' +
+    '<textarea id="macros-edit" aria-label="This proposal\'s macros, for the previews" spellcheck="false" maxlength="20000">' + esc(m) + '</textarea>' +
+    '<div class="row" style="margin-top:6px"><button type="button" class="btn primary" data-act="saveMacros" title="Save the macros for this work plan and draw the preview again with them">Save and redraw the preview</button></div></details>';
+}
 function viewPreview(out) {
   const pv = out.preview;
   if (S.table === 'worpt' || !pv) return '';
@@ -1569,6 +1582,10 @@ async function addItem(parentId, title) {
 
 const ACTIONS = {
   toggleSteps: () => { S.stepsOpen = !S.stepsOpen; render(); },
+  saveMacros: () => attempt(async () => {
+    await change('updateProposal', S.pid, { version: S.P.proposal.version, macros: ($('#macros-edit') || {}).value || '' });
+    toast('Macros saved.', true); loadTable(S.table, true);
+  }),
   markReviewed: () => attempt(async () => { await change('tablesReviewed', S.pid); toast('Tables marked as reviewed.', true); }),
   newProposal, newPerson: async () => { const p = await editPerson(null); if (p && S.pid) { S.amPick = p.id; await loadPeople(); render(); } },   // made from the team: chosen, ready to add
   addCategory: () => addItem(null, ''),

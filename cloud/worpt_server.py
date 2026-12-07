@@ -247,7 +247,7 @@ def create_app(db_path=None, credential=None, read_credential=None):
         block = paste_in(name, next(t['caption'] for t in store.table_texts()['tables'] if t['name'] == name))
         # the dashboard (full key) always gets a picture of the table too; gooTeX (read-only key) when it asks, with ?preview=1
         want = key() == 'full' or str(request.args.get('preview', '')).lower() in ('1', 'true', 'yes')
-        extra = dict(preview=preview.render(name, out[name], block)) if want else {}
+        extra = dict(preview=preview.render(name, out[name], block, data['proposal'].get('macros', ''))) if want else {}
         return ok(name=name, latex=out[name], block=block, checks=checks_of(out), **extra)
 
     @app.get('/api/table-texts')

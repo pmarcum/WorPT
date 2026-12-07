@@ -78,7 +78,7 @@ LEVELS = ('goal', 'task', 'subtask')
 TRAVEL_DEFAULT = dict(airfare=[0, 0, 0], perdiem=[0, 0, 0], conference=[0, 0, 0], ground=[0, 0, 0], days=[0, 0])
 EDITABLE = dict(
     people=('email', 'first', 'middle', 'last', 'prefix', 'suffix', 'institution', 'position', 'us', 'expertise', 'pronoun'),
-    proposals=('title', 'program', 'n_years', 'rounding', 'travel'),
+    proposals=('title', 'program', 'n_years', 'rounding', 'travel', 'macros'),
     members=('role', 'is_lead', 'fte_accuracy', 'bio_summary', 'task_summary', 'trips', 'other_months', 'tag', 'targets'),   # short_id follows the role
     items=('title', 'short_title', 'description', 'start_year', 'start_week', 'end_year', 'end_week'),
     assignments=('member_id', 'is_team', 'is_lead', 'weeks', 'unfunded', 'fill'),
@@ -87,6 +87,7 @@ JSON_COLS = {'travel', 'trips', 'other_months', 'amounts', 'targets'}
 PLAN_MEMBER_FIELDS = {'trips', 'other_months', 'targets'}     # a member's fields anyone on the proposal may edit; the rest are the team's
 DERIVED = dict(members=('short_id',))           # set by the server itself, never taken from a request
 PRONOUNS = ('', 'he', 'she', 'they')
+MACROS_LIMIT = 20000            # characters in a work plan's macros box (its proposal's own commands, for the previews)
 AUTO_SNAPSHOT_DAYS = 60          # automatic snapshots are kept this long; named ones until someone deletes them
 # Columns added after the first release, so an existing database gains them when the server starts.
 ADDED_COLUMNS = [('people', 'expertise', "TEXT NOT NULL DEFAULT ''"), ('people', 'pronoun', "TEXT NOT NULL DEFAULT ''"),
@@ -99,6 +100,7 @@ ADDED_COLUMNS = [('people', 'expertise', "TEXT NOT NULL DEFAULT ''"), ('people',
                  ('members', 'targets', "TEXT NOT NULL DEFAULT '[]'"),        # per year: the funded FTE that Fill aims for (null: none that year)
                  ('assignments', 'fill', "TEXT NOT NULL DEFAULT ''"),        # '' (weeks as typed), '?' or '?5-10': weeks for Fill to choose
                  # the tables marked as reviewed: by whom, when, and the plan's newest change then (a later change: not reviewed)
+                 ('proposals', 'macros', "TEXT NOT NULL DEFAULT ''"),       # the proposal's own LaTeX commands, for the table previews
                  ('proposals', 'reviewed_change', 'INTEGER'), ('proposals', 'reviewed_by', 'TEXT'), ('proposals', 'reviewed_at', 'TEXT')]
 TAG_MAX = 6                      # a team member's tag is at most this many characters, to keep table columns narrow
 ID_TABLES = ('people', 'members', 'items', 'assignments', 'nonlabor')      # numbered rows; a number is never used twice
@@ -491,6 +493,10 @@ class Store:
             if 'n_years' in f: f['n_years'] = self.check_years(f['n_years'])
             if 'title' in f and not (f['title'] or '').strip(): raise WorptError('A work plan needs a title.', 'missing')
             if 'rounding' in f and f['rounding'] not in ('nearest', 'up'): raise WorptError('Rounding is "nearest" or "up".', 'invalid')
+            if 'macros' in f:
+                f['macros'] = str(f['macros'] or '')
+                if len(f['macros']) > MACROS_LIMIT:
+                    raise WorptError(f'The macros box holds up to {MACROS_LIMIT:,} characters; this is {len(f["macros"]):,}. Nothing was saved.', 'invalid')
             old = self.one(db, 'SELECT n_years, version FROM proposals WHERE id = ?', proposal_id)
             if 'n_years' in f and f['n_years'] != old['n_years'] and version is not None and int(version) == old['version']:
                 self.snapshot(db, user, proposal_id, 'before', f'Before changing the number of years from {old["n_years"]} to {f["n_years"]}')
@@ -1013,7 +1019,8 @@ class Store:
                     a['weeks'], a['unfunded'] = from_total(a['weeks'], a['unfunded'], not a['is_team'] and coll.get(a['member_id'], False))
             self.snapshot(db, user, pid, 'before', f'Before restoring the snapshot of {s["at"]}')
             p, cur = data['proposal'], self.one(db, 'SELECT * FROM proposals WHERE id = ?', pid)
-            settings = dict(title=p['title'], program=p['program'], n_years=p['n_years'], rounding=p['rounding'], travel=p['travel'])
+            settings = dict(title=p['title'], program=p['program'], n_years=p['n_years'], rounding=p['rounding'], travel=p['travel'],
+                            macros=p.get('macros', ''))                # (snapshots from before the macros box have none)
             if any(cur[k] != v for k, v in settings.items()):
                 self.update_row(db, user, 'proposals', pid, cur['version'], settings, pid, 'proposal')
             # take away what is there now, one recorded row at a time (effort first, subtasks before their tasks)
@@ -1314,7 +1321,7 @@ class Store:
             return {'insert': f'adding the budget line {t}', 'delete': f'deleting the budget line {t}'}.get(act, f'changing the budget line {t}')
         if tbl == 'proposals':
             for k, words in (('title', 'renaming the work plan'), ('n_years', 'changing the number of years'), ('travel', 'changing the travel costs'),
-                             ('program', 'changing the program'), ('rounding', 'changing the rounding')):
+                             ('program', 'changing the program'), ('rounding', 'changing the rounding'), ('macros', 'changing the macros for the previews')):
                 if k in changed: return words
             return "changing the work plan's settings"
         if tbl == 'people': return f"adding {name(row.get('id'))}'s profile" if act == 'insert' else f"changing {name(row.get('id'))}'s profile"

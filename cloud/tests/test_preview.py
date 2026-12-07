@@ -37,7 +37,9 @@ def test_a_table_comes_back_as_png_pages():
 @needs_tex
 def test_latex_problems_are_reported():
     out = P.render('isANONfte', '\\newenvironment{isANONfte}{\\undefinedcommandhere}{}\n')
-    assert out['error'].startswith('LaTeX could not compile this table') and 'Undefined control sequence' in out['error']
+    assert out['error'].startswith("LaTeX stopped at \\undefinedcommandhere, a command it doesn't know") and out['undefined']
+    out = P.render('isANONfte', '\\newenvironment{isANONfte}{\\begin{tabular}{l}x}{}\n')               # any other problem: LaTeX's words
+    assert out['error'].startswith('LaTeX could not compile this table') and not out['undefined']
 
 
 @needs_tex
@@ -52,7 +54,7 @@ def test_a_compile_is_stopped_after_the_limit(monkeypatch):
 def fake_compiles(monkeypatch):
     made = []
     monkeypatch.setattr(P, 'available', lambda: True); monkeypatch.setattr(P, 'document_class', lambda: 'article')
-    monkeypatch.setattr(P, '_compile', lambda cls, name, latex, block: made.append(latex) or dict(pages=[latex], document_class=cls, seconds=0))
+    monkeypatch.setattr(P, '_compile', lambda cls, name, latex, block, macros='': made.append(latex) or dict(pages=[latex], document_class=cls, seconds=0))
     return made
 
 
@@ -94,14 +96,14 @@ def test_a_picture_not_looked_at_for_30_days_is_deleted(monkeypatch, tmp_path):
 def test_a_failed_picture_is_not_kept(monkeypatch, tmp_path):
     tries = []
     monkeypatch.setattr(P, 'available', lambda: True); monkeypatch.setattr(P, 'document_class', lambda: 'article')
-    monkeypatch.setattr(P, '_compile', lambda cls, name, latex, block: tries.append(1) or dict(error='no'))
+    monkeypatch.setattr(P, '_compile', lambda cls, name, latex, block, macros='': tries.append(1) or dict(error='no'))
     P.render('isANONfte', 'x'); P.render('isANONfte', 'x')
     assert len(tries) == 2 and not list((tmp_path / 'previews').glob('*.json'))
 
 
 def test_one_compile_at_a_time(monkeypatch):
     running, most = [0], [0]
-    def slow(cls, name, latex, block):
+    def slow(cls, name, latex, block, macros=''):
         running[0] += 1; most[0] = max(most[0], running[0]); time.sleep(0.3); running[0] -= 1
         return dict(pages=[latex], document_class=cls, seconds=0.3)
     monkeypatch.setattr(P, 'available', lambda: True); monkeypatch.setattr(P, 'document_class', lambda: 'article')
@@ -113,7 +115,7 @@ def test_one_compile_at_a_time(monkeypatch):
 
 
 def test_the_dashboard_always_gets_a_preview_and_gootex_when_it_asks(tmp_path, monkeypatch):
-    monkeypatch.setattr(P, 'render', lambda name, latex, block=None: dict(pages=['x'], document_class='article', seconds=0))
+    monkeypatch.setattr(P, 'render', lambda name, latex, block=None, macros='': dict(pages=['x'], document_class='article', seconds=0))
     client = create_app(str(tmp_path / 'w.db'), KEY, READ).test_client()
     ann = Api(client, 'ann@x.org', 'core')
     p = ann.ok('post', '/api/people', dict(first='Ann', last='Annson', email='ann@x.org'))['person']
@@ -123,3 +125,30 @@ def test_the_dashboard_always_gets_a_preview_and_gootex_when_it_asks(tmp_path, m
     assert 'preview' not in gootex.ok('get', f'/api/proposals/{pid}/tables/isANONfte')
     assert gootex.ok('get', f'/api/proposals/{pid}/tables/isANONfte?preview=1')['preview']['pages'] == ['x']
     assert 'preview' not in ann.ok('get', f'/api/proposals/{pid}/tables/worpt')
+
+
+def test_an_unknown_command_is_named_and_where_it_is():
+    log = '! Undefined control sequence.\nl.12 Simulate \\survey\n                {} fields\n'
+    assert P.undefined(log).startswith("LaTeX stopped at \\survey, a command it doesn't know. If it is one of your proposal's own")
+    log = '! Undefined control sequence.\n\\TaskTitle #1->Simulate \\survey\n'
+    assert P.undefined(log).startswith('LaTeX stopped at \\survey,')
+    log = '! Undefined control sequence.\nl.4 \\newcommand\\survey{x}\\nosuch\n'
+    assert 'in the macros box' in P.undefined(log, '\\newcommand\\survey{x}\\nosuch')
+    assert P.undefined('! LaTeX Error: File `x.sty\' not found.\n') is None
+
+
+@needs_tex
+def test_the_macros_box_lets_a_table_with_the_proposals_own_commands_be_drawn():
+    from worpt.tables import build
+    from worpt.model import Item
+    from test_tables import proposal, task, person
+    out = build(proposal([Item('G', children=[task('Simulate \\survey{} fields', [('a', 4, 0)])])], [person('a', 'PI', 'Alpha')]), ['isANONtasks'])['isANONtasks']
+    assert P.render('isANONtasks', out)['undefined']
+    assert 'pages' in P.render('isANONtasks', out, None, '\\newcommand\\survey{Roman HLWAS}')
+
+
+@needs_tex
+def test_the_preview_reads_no_files_outside_its_own_folder_and_tex():
+    """Whatever the macros box says: no file on the server can be printed into a preview picture."""
+    out = P.render('isANONfte', '\\newenvironment{isANONfte}{}{}\n', None, '\\input{/etc/hostname}')
+    assert 'error' in out and 'pages' not in out

@@ -55,19 +55,20 @@ def document_class():
     return _cls[0]
 
 
-def render(name, latex, block=None):
+def render(name, latex, block=None, macros=''):
     """{'pages': [base64 PNG, ...], 'document_class': ..., 'seconds': ...}, or {'error': message for people}. block: the
-    paste-in block to set it with (its caption edited), else the original."""
+    paste-in block to set it with (its caption edited), else the original. macros: the work plan's macros box (its
+    proposal's own commands), put in the preview's preamble."""
     if not available(): return dict(error='Previews need pdflatex and pdftocairo on the WorPT server, and this one has not got them.')
     cls, block = document_class(), block if block is not None else paste_in(name)
-    key = hashlib.sha256('\0'.join((cls, name, latex, style(), block, str(DPI))).encode()).hexdigest()
+    key = hashlib.sha256('\0'.join((cls, name, latex, style(), block, macros or '', str(DPI))).encode()).hexdigest()
     kept = _kept(key)
     if kept: return kept
     with open(LOCK_FILE, 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)                       # one compile at a time, server-wide
         kept = _kept(key)                                      # it may have been made while this request waited
         if kept: return kept
-        out = _compile(cls, name, latex, block)
+        out = _compile(cls, name, latex, block, macros or '')
         if 'pages' in out: _keep(key, out)
     return out
 
@@ -95,14 +96,37 @@ def _keep(key, out):
         except OSError: pass
 
 
-def _compile(cls, name, latex, block):
+def undefined(log, macros=''):
+    """From a LaTeX log that stopped at an undefined command: a message naming it (TeX shows it last on the first line
+    of the error's context), saying whether it is in the macros box. None for any other error."""
+    lines = log.splitlines()
+    k = next((i for i, l in enumerate(lines) if l.startswith('! Undefined control sequence')), None)
+    if k is None: return None
+    at = next((l for l in lines[k + 1:k + 12] if l.strip()), '')
+    words = re.findall(r'\\(?:[A-Za-z@]+|.)', at.split('->')[-1] if '->' in at else at)
+    cmd = words[-1] if words else None
+    if not cmd: return None
+    seen = re.sub(r'^(l\.\d+|<[^>]*>)\s*', '', at).strip()
+    if seen and macros and any(seen in m or m.strip() and m.strip() in seen for m in macros.splitlines() if m.strip()):
+        return f'LaTeX stopped at {cmd}, a command it doesn\'t know, in the macros box. Check the definitions there.'
+    return (f'LaTeX stopped at {cmd}, a command it doesn\'t know. If it is one of your proposal\'s own commands, paste its '
+            'definition into the macros box above.')
+
+
+# LaTeX in the preview may open only files in its own folder and TeX's own (no other files on the server, whatever the
+# macros box says)
+PREVIEW_ENV = dict(os.environ, openin_any='p', openout_any='p')
+
+
+def _compile(cls, name, latex, block, macros=''):
     start = time.monotonic()
     with tempfile.TemporaryDirectory() as d:
         p = pathlib.Path(d)
         (p / f'{name}.tex').write_text(latex); (p / 'worpt.sty').write_text(style())
-        (p / 'preview.tex').write_text('\\documentclass{%s}\n%s\\pagestyle{empty}\n\\begin{document}\n%s\n\\end{document}\n' % (cls, paste_in('worpt'), block))
+        (p / 'preview.tex').write_text('\\documentclass{%s}\n%s%s\n\\pagestyle{empty}\n\\begin{document}\n%s\n\\end{document}\n' % (cls, paste_in('worpt'), macros, block))
         try:
-            subprocess.run(['pdflatex', '-interaction=nonstopmode', '-halt-on-error', 'preview.tex'], cwd=d, capture_output=True, timeout=LIMIT_SECONDS)
+            subprocess.run(['pdflatex', '-interaction=nonstopmode', '-halt-on-error', 'preview.tex'], cwd=d, capture_output=True,
+                           timeout=LIMIT_SECONDS, env=PREVIEW_ENV)
             left = LIMIT_SECONDS - (time.monotonic() - start)
             if (p / 'preview.pdf').exists() and left > 0:
                 subprocess.run(['pdftocairo', '-png', '-r', str(DPI), 'preview.pdf', 'page'], cwd=d, capture_output=True, timeout=left)
@@ -111,7 +135,7 @@ def _compile(cls, name, latex, block):
         if not (p / 'preview.pdf').exists():
             log = (p / 'preview.log').read_text(errors='replace') if (p / 'preview.log').exists() else ''
             first = next((l for l in log.splitlines() if l.startswith('!')), 'no PDF was made')
-            return dict(error=f'LaTeX could not compile this table ({cls}): {first.lstrip("! ")}')
+            return dict(error=undefined(log, macros) or f'LaTeX could not compile this table ({cls}): {first.lstrip("! ")}', undefined=bool(undefined(log, macros)))
         pngs = sorted(p.glob('page*.png'), key=lambda f: int(re.search(r'(\d+)\.png$', f.name)[1]))
         return dict(pages=[base64.b64encode(f.read_bytes()).decode() for f in pngs], document_class=cls,
                     seconds=round(time.monotonic() - start, 1))
