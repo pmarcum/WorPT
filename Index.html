@@ -37,6 +37,7 @@ input:disabled,select:disabled,textarea:disabled{opacity:.6}
 .btn:hover{background:rgba(255,255,255,.05)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
 .btn.primary:hover{background:#a0ccff}
+.btn.closer{font-size:13px;padding:8px 18px;min-height:38px}
 .btn.danger{border-color:#5a3030;color:#f7a0a0}
 .btn.icon{width:32px;min-height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;color:var(--muted)}
 .btn:disabled{opacity:.45;cursor:default}
@@ -1051,7 +1052,7 @@ function viewItem(n, nodes) {
     (underTask.length + inCategory.length ? '<select data-act="moveUnder" aria-label="Move it somewhere else"><option value="">Move to…</option>' +
       group(d === 2 ? 'Move under task' : 'Make it a subtask of', underTask) + group(d === 2 ? 'Make it a task in' : 'Move to task category', inCategory) + '</select>' : '') +
     '</span><span class="row" style="flex-wrap:nowrap"><button type="button" class="btn danger" data-act="deleteItem">Delete…</button>' +
-    '<button type="button" class="btn" data-act="closeDetails" aria-label="Close these details" title="Close (Return or Esc)">Close ✕</button></span></div>' +
+    '<button type="button" class="btn primary closer" data-act="closeDetails" aria-label="Close these details" title="Close (Return or Esc). Changes are already saved.">Close ✕</button></span></div>' +
     '<div class="row" style="gap:10px;align-items:flex-start;flex-wrap:wrap"><label class="f" style="flex:2 1 300px">Title<input data-save="item:' + it.id + ':title" data-version="' + it.version + '" value="' + esc(it.title) + '" placeholder="' + esc(titleHint(it)) + '" maxlength="500"></label>' +
     '<label class="f" style="flex:1 1 200px"><span>Short title <span class="muted">(optional)</span>' + info(HELP.short) + '</span><input data-save="item:' + it.id + ':short_title" data-version="' + it.version + '" value="' + esc(it.short_title || '') + '" maxlength="200" placeholder="' + esc(it.title || '') + '" aria-description="' + esc(HELP.short) + '"></label></div>' +
     '<label class="f"><span>Description <span class="muted">(optional)</span>' + info(HELP.description) + '</span><textarea data-save="item:' + it.id + ':description" data-version="' + it.version + '" rows="2" ' +
