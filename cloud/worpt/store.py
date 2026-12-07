@@ -24,6 +24,7 @@ from .tables import numbered_roles
 from .model import Person, Assignment, Item, Proposal, TravelCosts, NonlaborItem
 from .effort import WEEKS_PER_YEAR, WEEKS_PER_QUARTER, from_total
 from . import fill as fillplan
+from .tables import table_texts as original_texts, unpaired_braces
 
 SCHEMA = """
 PRAGMA foreign_keys = ON;
@@ -68,6 +69,10 @@ CREATE TABLE IF NOT EXISTS steps (
 CREATE INDEX IF NOT EXISTS steps_user ON steps (user, proposal_id, state, id);
 CREATE TABLE IF NOT EXISTS top_ids (tbl TEXT PRIMARY KEY, top INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS upgrades (name TEXT PRIMARY KEY, done_at TEXT NOT NULL);
+-- admins' edits of a table's description or caption placeholder, for every work plan; the originals stay in
+-- latexTableTemplates (original: the one the edit replaced, to tell when it has changed since)
+CREATE TABLE IF NOT EXISTS table_texts (name TEXT NOT NULL, field TEXT NOT NULL, text TEXT NOT NULL, original TEXT NOT NULL,
+  by_email TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (name, field));
 """
 LEVELS = ('goal', 'task', 'subtask')
 TRAVEL_DEFAULT = dict(airfare=[0, 0, 0], perdiem=[0, 0, 0], conference=[0, 0, 0], ground=[0, 0, 0], days=[0, 0])
@@ -812,6 +817,53 @@ class Store:
             item = self.get(db, 'items', a['item_id'], 'item')
             self.proposal(db, user, item['proposal_id'], change=True)
             return self.delete_row(db, user, 'assignments', assignment_id, item['proposal_id'], 'assignment')
+
+    # ------------------------------------------------ the tables' descriptions and caption placeholders
+    TEXT_FIELDS = ('description', 'caption')
+
+    def table_texts(self):
+        """The table list for the Tables tab and gooTeX: the order and groups, and each table's description and caption
+        placeholder as everyone sees them (an admin's edit, else the original), with who edited them, when, and whether
+        the original has changed since."""
+        o = original_texts()
+        with self.connect() as db:
+            rows = self.all(db, 'SELECT * FROM table_texts')
+            who = {r['email']: f"{r['first']} {r['last']}".strip() for r in self.all(db, 'SELECT email, first, last FROM people')}
+        edits = {(r['name'], r['field']): r for r in rows}
+        out = []
+        for n in o['order']:
+            t = dict(name=n, group=o['groups'][n], description=o['descriptions'][n], caption=o['captions'][n], edited={})
+            for f in self.TEXT_FIELDS:
+                e, now = edits.get((n, f)), o[f + 's'][n]
+                if e and now is not None:
+                    t[f] = e['text']
+                    t['edited'][f] = dict(by=who.get(e['by_email']) or e['by_email'], at=e['at'], original_changed=e['original'] != now, original=now)
+            out.append(t)
+        return dict(order=o['order'], tables=out)
+
+    def set_table_text(self, user, name, field, text):
+        """An admin's edit of a table's description or caption placeholder, for every work plan. The same as the original:
+        the edit is dropped. A caption's { and } must pair up, or it would break the block it goes into."""
+        if not user.admin: raise WorptError("Only admins can change a table's description or caption.", 'forbidden')
+        o = original_texts()
+        if name not in o['order'] or field not in self.TEXT_FIELDS: raise WorptError(f'There is no {field} of "{name}" to change.', 'unknown_table')
+        original = o[field + 's'][name]
+        if original is None: raise WorptError(f'{name} has no caption.', 'invalid')
+        text = str(text if text is not None else '')
+        if field == 'description': text = ' '.join(text.split())
+        if not text.strip(): raise WorptError('Type the new text, or press "Back to the original".', 'missing')
+        if field == 'caption' and unpaired_braces(text):
+            raise WorptError('The caption\'s { and } do not pair up (a \\{ or \\} for a printed brace is fine). As it is, it would break the table in your document.', 'invalid')
+        with self.connect() as db:
+            if text == original: db.execute('DELETE FROM table_texts WHERE name = ? AND field = ?', (name, field))
+            else: db.execute('INSERT OR REPLACE INTO table_texts (name, field, text, original, by_email, at) VALUES (?, ?, ?, ?, ?, ?)',
+                             (name, field, text, original, user.email, now()))
+        return self.table_texts()
+
+    def reset_table_text(self, user, name, field):
+        if not user.admin: raise WorptError("Only admins can change a table's description or caption.", 'forbidden')
+        with self.connect() as db: db.execute('DELETE FROM table_texts WHERE name = ? AND field = ?', (name, field))
+        return self.table_texts()
 
     def fill(self, user, proposal_id):
         """Fill: write the weeks of every ? and ?5-10 box (worpt.fill has the rules), as one step that Undo takes back

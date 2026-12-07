@@ -209,6 +209,14 @@ pre.latex{background:var(--bg);border:1px solid var(--border);border-radius:6px;
 .tlist button{display:block;width:100%;text-align:left;padding:8px 10px;min-height:34px;border-radius:5px;border:1px solid transparent;background:transparent;cursor:pointer}
 .tlist button[aria-current=true]{background:rgba(126,184,247,.10);border-color:#2a3a50}
 .tlist .sub{display:block}
+.tlist .grp{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:12px 0 4px 10px}
+.tlist .desc{display:block;color:var(--muted);font-size:11px;line-height:1.35;margin-top:2px;white-space:normal}
+.ttext{border:1px solid var(--border);border-radius:6px;padding:8px 10px;margin:0 0 10px}
+.ttext .lab{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.ttext .body{white-space:pre-wrap;margin-top:4px}
+.ttext textarea{width:100%;min-height:70px;margin-top:6px;font-family:var(--mono);font-size:12px}
+.ttext .note{font-size:11px;color:var(--muted);margin-top:4px}
+.ttext .changed{color:var(--accent2)}
 /* modal and toast */
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:8vh 16px;z-index:50;overflow:auto}
 #modal[hidden]{display:none}
@@ -245,6 +253,7 @@ pre.latex{background:var(--bg);border:1px solid var(--border);border-radius:6px;
 const S = {
   cfg: null, me: null, view: 'proposals', proposals: [], people: [], pid: null, P: null, prev: null,
   tab: 'plan', sel: null, barSel: null, lastChange: 0, lit: {}, saving: 0, table: null, tableOut: null, snaps: null,
+  texts: null, textEdit: null,     // the tables' descriptions and caption placeholders; which one an admin is editing
 };
 const TABS = [['plan', 'Plan'], ['team', 'Team'], ['budget', 'Travel & budget'], ['tables', 'Tables'], ['snapshots', 'Snapshots'], ['settings', 'Settings']];
 const TABLE_NAMES = {
@@ -774,7 +783,7 @@ async function toggleFreeze() {
   });
 }
 const FROZEN_OK = '[data-tab],[data-zoom],[data-teamview],[data-go],[data-open],[data-openitem],[data-table],[data-editperson],[data-delsnap],[data-freeze],' +
-  '[data-act="closeDetails"],[data-act="copyId"],[data-act="copyTable"],[data-act="saveSnapshot"],[data-act="newProposal"],#snap-name,#latex';
+  '[data-act="closeDetails"],[data-act="copyId"],[data-act="copyTable"],[data-act="saveSnapshot"],[data-act="newProposal"],#snap-name,#latex,.ttext *';   // table texts are for every work plan
 const TEXT_BOX = 'input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea';
 function frozenTarget(e) {                                      // a control that would change the frozen plan, or null
   if (!isFrozen() || !e.target.closest || e.target.closest('#modal')) return null;
@@ -1259,14 +1268,49 @@ function viewBudget() {
 
 // ── tables ───────────────────────────────────────────────────────────────────────────────────────────────────
 function viewTables() {
-  const list = Object.keys(TABLE_NAMES).map(k => '<button type="button" data-table="' + k + '" aria-current="' + (S.table === k) + '"><span>' + esc(TABLE_NAMES[k][0]) + '</span><span class="sub">' + esc(TABLE_NAMES[k][1]) + (k === 'worpt' ? '' : ' · ' + k) + '</span></button>').join('');
-  const out = S.tableOut;
+  if (!S.texts) loadTexts();
+  const T = S.texts ? S.texts.tables : Object.keys(TABLE_NAMES).map(name => ({ name, group: '', description: '', edited: {} }));
+  let last = null;
+  const list = T.map(t => {
+    const head = t.group && t.group !== last ? '<div class="grp">' + esc(t.group) + '</div>' : ''; last = t.group;
+    return head + '<button type="button" data-table="' + t.name + '" aria-current="' + (S.table === t.name) + '"><span>' + esc((TABLE_NAMES[t.name] || [t.name])[0]) + '</span><span class="sub">' + esc(t.name === 'worpt' ? 'worpt.sty' : t.name) + '</span>' +
+      (t.description ? '<span class="desc">' + esc(t.description) + '</span>' : '') + '</button>';
+  }).join('');
+  const out = S.tableOut, here = T.find(t => t.name === S.table);
   const right = !S.table ? '<p class="muted">Choose a table to see it and its LaTeX.</p>' : !out ? '<p class="muted">Making the table and its preview…</p>' :
     '<div class="row" style="margin-bottom:8px"><b>' + esc(TABLE_NAMES[S.table][0]) + '</b><span class="sub">' + esc(S.table) + (S.table === 'worpt' ? '.sty' : '.tex') + '</span><button type="button" class="btn primary" style="margin-left:auto" data-act="copyTable">Copy LaTeX</button></div>' +
+    (here && S.texts ? viewText(here, 'description') + (here.caption != null ? viewText(here, 'caption') : '') : '') +
     (out.checks && out.checks.length ? '<ul class="checks" style="margin-bottom:8px">' + out.checks.map(k => '<li><span class="where ' + esc(k.level) + '">' + esc(k.item) + '</span><span>' + esc(k.message) + '</span></li>').join('') + '</ul>' : '') +
     viewPreview(out) + '<pre class="latex" id="latex">' + esc(out.latex) + '</pre>';
   return '<div class="cols"><div class="card tlist" style="flex:1 1 240px;max-width:320px">' + list + '<p class="hint">These are the tables gooTeX will pull in, and worpt.sty, which each document loads once (last in its preamble).</p></div>' +
     '<div class="card" style="flex:3 1 520px;min-width:0">' + right + '</div></div>';
+}
+// A table's description (plain text, shown here and in gooTeX, never in a document) or caption placeholder (the
+// \caption in the block pasted into a document): the same for every work plan; admins may edit them, and their edits
+// outlast WorPT's updates (the originals are in GitHub).
+const TEXT_LABEL = { description: 'Description (shown here and in gooTeX, not in your document)', caption: 'Caption placeholder (LaTeX: the \\caption in the block you paste)' };
+function viewText(t, field) {
+  const e = t.edited[field], admin = S.cfg && S.cfg.access === 'admin', editing = S.textEdit === t.name + ':' + field;
+  const note = e ? '<div class="note">Edited by ' + esc(e.by) + ', ' + esc(isNaN(new Date(e.at)) ? String(e.at).slice(0, 10) : dateWords(new Date(e.at))) + (e.original_changed ? ' · <span class="changed">the original has changed since this edit</span>' : '') + '</div>' +
+    (e.original_changed ? '<details class="note"><summary>Show the original</summary><div class="body">' + esc(e.original) + '</div></details>' : '') : '';
+  const body = editing ? '<textarea id="text-edit" aria-label="' + esc(TEXT_LABEL[field]) + '">' + esc(t[field]) + '</textarea>' +
+      '<div class="row" style="margin-top:6px"><button type="button" class="btn primary" data-textsave="' + field + '">Save, for every work plan</button><button type="button" class="btn" data-textcancel="1">Cancel</button></div>'
+    : '<div class="body' + (field === 'caption' ? ' mono' : '') + '">' + esc(t[field]) + '</div>';
+  const tools = admin && !editing ? '<span style="margin-left:auto;display:flex;gap:6px"><button type="button" class="btn" data-textedit="' + field + '">Edit</button>' +
+    (e ? '<button type="button" class="btn" data-textreset="' + field + '">Back to the original</button>' : '') + '</span>' : '';
+  return '<div class="ttext"><div class="row"><span class="lab">' + esc(TEXT_LABEL[field]) + '</span>' + tools + '</div>' + body + note + '</div>';
+}
+async function loadTexts() {
+  if (loadTexts.busy) return; loadTexts.busy = true;
+  try { S.texts = await api('tableTexts'); } catch (e) { S.texts = null; showError(e); } finally { loadTexts.busy = false; }
+  if (S.tab === 'tables') render();
+}
+async function saveText(field, reset) {
+  const name = S.table, text = reset ? null : ($('#text-edit') || {}).value;
+  setSaving(+1);
+  try { S.texts = reset ? await api('resetTableText', name, field) : await api('setTableText', name, field, text); S.textEdit = null; }
+  catch (e) { showError(e); return; } finally { setSaving(-1); }
+  if (field === 'caption') loadTable(name, true); else render();          // the preview sets the new caption
 }
 async function loadTable(name, quiet) {
   S.table = name; if (!quiet) { S.tableOut = null; render(); }
@@ -1569,7 +1613,13 @@ function wire() {
     const a = S.P.assignments.find(x => x.id === +b.dataset.star);
     return change('updateAssignment', a.id, { version: a.version, is_lead: true });
   }));
-  app.querySelectorAll('[data-table]').forEach(b => b.onclick = () => loadTable(b.dataset.table));
+  app.querySelectorAll('[data-table]').forEach(b => b.onclick = () => { S.textEdit = null; loadTable(b.dataset.table); });
+  app.querySelectorAll('[data-textedit]').forEach(b => b.onclick = () => { S.textEdit = S.table + ':' + b.dataset.textedit; render(); const t = $('#text-edit'); if (t) t.focus(); });
+  app.querySelectorAll('[data-textcancel]').forEach(b => b.onclick = () => { S.textEdit = null; render(); });
+  app.querySelectorAll('[data-textsave]').forEach(b => b.onclick = () => saveText(b.dataset.textsave));
+  app.querySelectorAll('[data-textreset]').forEach(b => b.onclick = async () => {
+    if (await ask('Back to the original?', 'This drops the edit for every work plan.', [['Back to the original', 'yes', 'primary']]) === 'yes') saveText(b.dataset.textreset, true);
+  });
   app.querySelectorAll('[data-editperson]').forEach(b => b.onclick = async () => {
     const id = +b.dataset.editperson;
     let p = S.people.find(x => x.id === id) || (S.me && S.me.profile && S.me.profile.id === id ? S.me.profile : null);

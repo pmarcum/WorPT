@@ -55,18 +55,19 @@ def document_class():
     return _cls[0]
 
 
-def render(name, latex):
-    """{'pages': [base64 PNG, ...], 'document_class': ..., 'seconds': ...}, or {'error': message for people}."""
+def render(name, latex, block=None):
+    """{'pages': [base64 PNG, ...], 'document_class': ..., 'seconds': ...}, or {'error': message for people}. block: the
+    paste-in block to set it with (its caption edited), else the original."""
     if not available(): return dict(error='Previews need pdflatex and pdftocairo on the WorPT server, and this one has not got them.')
-    cls = document_class()
-    key = hashlib.sha256('\0'.join((cls, name, latex, style(), paste_in(name), str(DPI))).encode()).hexdigest()
+    cls, block = document_class(), block if block is not None else paste_in(name)
+    key = hashlib.sha256('\0'.join((cls, name, latex, style(), block, str(DPI))).encode()).hexdigest()
     kept = _kept(key)
     if kept: return kept
     with open(LOCK_FILE, 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)                       # one compile at a time, server-wide
         kept = _kept(key)                                      # it may have been made while this request waited
         if kept: return kept
-        out = _compile(cls, name, latex)
+        out = _compile(cls, name, latex, block)
         if 'pages' in out: _keep(key, out)
     return out
 
@@ -94,12 +95,12 @@ def _keep(key, out):
         except OSError: pass
 
 
-def _compile(cls, name, latex):
+def _compile(cls, name, latex, block):
     start = time.monotonic()
     with tempfile.TemporaryDirectory() as d:
         p = pathlib.Path(d)
         (p / f'{name}.tex').write_text(latex); (p / 'worpt.sty').write_text(style())
-        (p / 'preview.tex').write_text('\\documentclass{%s}\n%s\\pagestyle{empty}\n\\begin{document}\n%s\n\\end{document}\n' % (cls, paste_in('worpt'), paste_in(name)))
+        (p / 'preview.tex').write_text('\\documentclass{%s}\n%s\\pagestyle{empty}\n\\begin{document}\n%s\n\\end{document}\n' % (cls, paste_in('worpt'), block))
         try:
             subprocess.run(['pdflatex', '-interaction=nonstopmode', '-halt-on-error', 'preview.tex'], cwd=d, capture_output=True, timeout=LIMIT_SECONDS)
             left = LIMIT_SECONDS - (time.monotonic() - start)

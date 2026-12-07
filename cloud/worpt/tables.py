@@ -13,7 +13,7 @@ matches the Sheet's output line for line, except for the deliberate corrections 
 New: subtasks (A1.1, A1.2 ...) appear as task rows; a task that has subtasks shows its rolled-up
 timeline and FTE with no people of its own.
 """
-import dataclasses, math, os, pathlib, re
+import dataclasses, json, math, os, pathlib, re
 from decimal import Decimal, ROUND_HALF_UP
 import numpy as np
 from .effort import Check, compute, label_tree, mround, TEAM, WEEKS_PER_YEAR, WEEKS_PER_QUARTER, week_index, SMALL_FTE, SMALL_STEP, DEFAULT_STEP
@@ -107,10 +107,51 @@ def style():
 STYLE_BLOCK = '\\usepackage{worpt}   % the last package in the preamble\n'
 
 
-def paste_in(name):
-    """What a document puts where the table goes (its readme shows the same): \\input, the environment, a caption to edit.
-    For 'worpt', the preamble line."""
-    return STYLE_BLOCK if name == 'worpt' else (TEMPLATE_DIR / name / 'pastein.tex').read_text()
+def paste_in(name, caption=None):
+    """What a document puts where the table goes (its readme shows the same): \\input, the environment, a caption to edit
+    (given: in place of the original's). For 'worpt', the preamble line."""
+    if name == 'worpt': return STYLE_BLOCK
+    block = (TEMPLATE_DIR / name / 'pastein.tex').read_text()
+    if caption is None: return block
+    at = caption_span(block)
+    return block if at is None else block[:at[0]] + caption + block[at[1]:]
+
+
+def caption_span(block):
+    """Where the text of a block's \\caption{...} lies (start, end), braces counted (\\{ and \\} are not braces); None if it
+    has none."""
+    m = re.search(r'\\caption\s*\{', block)
+    if not m: return None
+    depth, i = 1, m.end()
+    while i < len(block):
+        c = block[i]
+        if c == '\\': i += 2; continue
+        depth += (c == '{') - (c == '}')
+        if depth == 0: return m.end(), i
+        i += 1
+    return None
+
+
+def unpaired_braces(text):
+    """Whether a caption's { and } fail to pair up (\\{ and \\} aside), which would break the block it goes into."""
+    depth, i = 0, 0
+    while i < len(text):
+        c = text[i]
+        if c == '\\': i += 2; continue
+        depth += (c == '{') - (c == '}')
+        if depth < 0: return True
+        i += 1
+    return depth != 0
+
+
+def table_texts():
+    """The originals, from latexTableTemplates/table_texts.json, read afresh each time: the order and groups of the table
+    list, each table's description, and each caption placeholder (from its pastein.tex; None where it has no caption)."""
+    d = json.loads((TEMPLATE_DIR / 'table_texts.json').read_text())
+    order = [n for n in d['order'] if n in TABLES or n == 'worpt'] + [n for n in TABLES if n not in d['order']]
+    caption = lambda n: None if n == 'worpt' else (lambda b, at: b[at[0]:at[1]] if at else None)(paste_in(n), caption_span(paste_in(n)))
+    return dict(order=order, groups={n: d['groups'].get(n, '') for n in order},
+                descriptions={n: d['descriptions'].get(n, '') for n in order}, captions={n: caption(n) for n in order})
 
 
 # ------------------------------------------------ everything the tables need, computed once

@@ -12,7 +12,7 @@ The dashboard also sends X-WorPT-User (the signed-in Google email) and X-WorPT-A
 from its ADMIN_EMAILS / CORE_MEMBERS Script Properties). Refusals are HTTP 200 with {"status": "error", ...}.
 Run: gunicorn --workers 1 --threads 2 --timeout 60 --bind 127.0.0.1:8083 'worpt_server:create_app()'
 """
-import hashlib, hmac, logging, os, pathlib, sys
+import hashlib, hmac, json, logging, os, pathlib, sys
 from flask import Flask, jsonify, request
 from worpt.store import Store, User, WorptError
 from worpt.effort import compute, label_tree
@@ -225,9 +225,14 @@ def create_app(db_path=None, credential=None, read_credential=None):
         out = build(store.model(pid, data)[0])
         files = {f'{n}.tex': out[n] for n in TABLES}
         files['worpt.sty'] = style()
-        blocks = {n: paste_in(n) for n in TABLES + ('worpt',)}
-        digest = hashlib.sha256('\0'.join(f'{k}\0{v}' for k, v in sorted(files.items()) + sorted(('block:' + k, v) for k, v in blocks.items())).encode()).hexdigest()
-        return ok(work_plan=dict(id=pid, title=data['proposal']['title']), files=files, blocks=blocks, digest=digest, checks=checks_of(out))
+        texts = store.table_texts()['tables']                    # in the order the list is shown, with admins' edits
+        blocks = {t['name']: paste_in(t['name'], t['caption']) for t in texts}
+        descriptions, groups = {t['name']: t['description'] for t in texts}, {t['name']: t['group'] for t in texts}
+        digest = hashlib.sha256('\0'.join(f'{k}\0{v}' for k, v in sorted(files.items()) + sorted(('block:' + k, v) for k, v in blocks.items())
+                                          + [('text:' + t['name'], t['group'] + '\0' + t['description']) for t in texts]).encode()).hexdigest()
+        # in the list's order (gooTeX shows the blocks as they come), so not through jsonify, which sorts keys
+        return app.response_class(json.dumps(dict(status='ok', work_plan=dict(id=pid, title=data['proposal']['title']), files=files, blocks=blocks,
+                                                  descriptions=descriptions, groups=groups, digest=digest, checks=checks_of(out))), mimetype='application/json')
 
     @app.get('/api/proposals/<pid>/tables/<name>')
     def table(pid, name):
@@ -236,9 +241,19 @@ def create_app(db_path=None, credential=None, read_credential=None):
         data = work_plan(pid)
         if name == 'worpt': return ok(name=name, latex=style(), block=paste_in(name), checks=[])
         out = build(store.model(pid, data)[0], [name])
+        block = paste_in(name, next(t['caption'] for t in store.table_texts()['tables'] if t['name'] == name))
         # the dashboard (full key) always gets a picture of the table too; gooTeX (read-only key) when it asks, with ?preview=1
         want = key() == 'full' or str(request.args.get('preview', '')).lower() in ('1', 'true', 'yes')
-        extra = dict(preview=preview.render(name, out[name])) if want else {}
-        return ok(name=name, latex=out[name], block=paste_in(name), checks=checks_of(out), **extra)
+        extra = dict(preview=preview.render(name, out[name], block)) if want else {}
+        return ok(name=name, latex=out[name], block=block, checks=checks_of(out), **extra)
+
+    @app.get('/api/table-texts')
+    def table_texts(): user(); return ok(**store.table_texts())
+
+    @app.put('/api/table-texts/<name>/<field>')
+    def set_table_text(name, field): return ok(**store.set_table_text(user(), name, field, body().get('text')))
+
+    @app.delete('/api/table-texts/<name>/<field>')
+    def reset_table_text(name, field): return ok(**store.reset_table_text(user(), name, field))
 
     return app

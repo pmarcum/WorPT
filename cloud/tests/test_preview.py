@@ -52,7 +52,7 @@ def test_a_compile_is_stopped_after_the_limit(monkeypatch):
 def fake_compiles(monkeypatch):
     made = []
     monkeypatch.setattr(P, 'available', lambda: True); monkeypatch.setattr(P, 'document_class', lambda: 'article')
-    monkeypatch.setattr(P, '_compile', lambda cls, name, latex: made.append(latex) or dict(pages=[latex], document_class=cls, seconds=0))
+    monkeypatch.setattr(P, '_compile', lambda cls, name, latex, block: made.append(latex) or dict(pages=[latex], document_class=cls, seconds=0))
     return made
 
 
@@ -63,6 +63,20 @@ def test_a_table_that_has_not_changed_is_not_drawn_again(monkeypatch, tmp_path):
     assert P.render('isANONtravel', 'v0') and made == ['v0', 'v1', 'v0']          # another table with the same text is another picture
     monkeypatch.setattr(P, '_cls', [])                                  # a restart: the pictures are still there
     P.render('isANONfte', 'v1'); assert made == ['v0', 'v1', 'v0']
+
+
+def test_an_edited_caption_is_another_picture(monkeypatch, tmp_path):
+    made = fake_compiles(monkeypatch)
+    P.render('isANONfte', 'v0'); P.render('isANONfte', 'v0', P.paste_in('isANONfte', 'A new caption'))
+    P.render('isANONfte', 'v0', P.paste_in('isANONfte'))                         # the original block: the first picture
+    assert made == ['v0', 'v0']
+
+
+@needs_tex
+def test_a_table_is_set_with_an_edited_caption():
+    out = P.render('isANONfte', '\\newenvironment{isANONfte}{\\begin{table}\\centering\\begin{tabular}{|l|}\\hline x\\\\\\hline\\end{tabular}}{\\end{table}}\n',
+                   P.paste_in('isANONfte', 'Effort by \\textbf{role}, with a printed \\{ brace'))
+    assert 'error' not in out, out
 
 
 def test_a_picture_not_looked_at_for_30_days_is_deleted(monkeypatch, tmp_path):
@@ -80,14 +94,14 @@ def test_a_picture_not_looked_at_for_30_days_is_deleted(monkeypatch, tmp_path):
 def test_a_failed_picture_is_not_kept(monkeypatch, tmp_path):
     tries = []
     monkeypatch.setattr(P, 'available', lambda: True); monkeypatch.setattr(P, 'document_class', lambda: 'article')
-    monkeypatch.setattr(P, '_compile', lambda cls, name, latex: tries.append(1) or dict(error='no'))
+    monkeypatch.setattr(P, '_compile', lambda cls, name, latex, block: tries.append(1) or dict(error='no'))
     P.render('isANONfte', 'x'); P.render('isANONfte', 'x')
     assert len(tries) == 2 and not list((tmp_path / 'previews').glob('*.json'))
 
 
 def test_one_compile_at_a_time(monkeypatch):
     running, most = [0], [0]
-    def slow(cls, name, latex):
+    def slow(cls, name, latex, block):
         running[0] += 1; most[0] = max(most[0], running[0]); time.sleep(0.3); running[0] -= 1
         return dict(pages=[latex], document_class=cls, seconds=0.3)
     monkeypatch.setattr(P, 'available', lambda: True); monkeypatch.setattr(P, 'document_class', lambda: 'article')
@@ -99,7 +113,7 @@ def test_one_compile_at_a_time(monkeypatch):
 
 
 def test_the_dashboard_always_gets_a_preview_and_gootex_when_it_asks(tmp_path, monkeypatch):
-    monkeypatch.setattr(P, 'render', lambda name, latex: dict(pages=['x'], document_class='article', seconds=0))
+    monkeypatch.setattr(P, 'render', lambda name, latex, block=None: dict(pages=['x'], document_class='article', seconds=0))
     client = create_app(str(tmp_path / 'w.db'), KEY, READ).test_client()
     ann = Api(client, 'ann@x.org', 'core')
     p = ann.ok('post', '/api/people', dict(first='Ann', last='Annson', email='ann@x.org'))['person']

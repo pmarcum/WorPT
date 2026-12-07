@@ -16,4 +16,4 @@ def no_previews(request, monkeypatch):
     takes a second or more per table and adds nothing to what those tests check."""
     from worpt import preview
     if request.module.__name__ != 'test_preview':
-        monkeypatch.setattr(preview, 'render', lambda name, latex: dict(error='Previews are not made in these tests.'))
+        monkeypatch.setattr(preview, 'render', lambda name, latex, block=None: dict(error='Previews are not made in these tests.'))
