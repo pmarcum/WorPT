@@ -103,15 +103,20 @@
 %   foot's closing line, inside the table, with no page break before it (the foot's rows keep with it on their own).
 % - The caption is the document's own table caption (as in a table float, so it looks like the other tables'
 %   captions); longtable has already counted the table, so the caption gets that number again.
+% \WorPT@first: what the first page's headings are: the headings (#2), or rows above them first (\<name>FirstHead, such as
+% the HST table's program and PI lines, which are not repeated on later pages); \ifWorPT@left: set at the left margin.
+\let\WorPT@first\@firstofone
+\newif\ifWorPT@left
 \newcommand\WorPTacrossPages[8]{%
   \WorPTstraySpace{#1}\LTleft=-\WorPTstray plus 1fill\relax\LTright=0pt plus 1fill\relax   % takes back aastex's stray spaces, as above
+  \ifWorPT@left\LTleft=-\WorPTstray\relax\fi                     % a table set at the left margin (travel, non-labor)
   \def\WorPT@kill{}\count@\@ne
   \loop\ifnum\count@<#8\relax \expandafter\def\expandafter\WorPT@kill\expandafter{\WorPT@kill&}\advance\count@\@ne\repeat
   \let\WorPT@caption\caption
   \begingroup\LTpost\z@\WorPT@revtexColumns\let\WorPTlastLine\WorPT@lastLineAcrossPages\let\WorPTkeptLine\WorPT@keptLineAcrossPages
   \@twocolumnfalse % (\WorPTbeginFullWidth has set one column; aastex's longtable would switch on its own, and back too early)
   \expandafter\longtable\expandafter{#1}%
-  \WorPT@kill\kill#2\endfirsthead
+  \WorPT@kill\kill\WorPT@first{#2}\endfirsthead
   \WorPT@kill\kill#6#2\endhead
   \WorPT@kill\kill\hline#7\endfoot
   \WorPT@kill\kill\endlastfoot
@@ -216,6 +221,8 @@
 % the table runs across both columns (\WorPTbeginFullWidth). The table's template gives the commands \<name>Layout
 % (works out the widths, before anything is set), \<name>Setup (row and column spacing), \<name>Columns,
 % \<name>Head, \<name>Rows and \<name>Foot (its headings, rows and closing rows) and \<name>Body (all three), and the
+% (optional) \<name>FirstHead (rows above the headings, on the first page only) and \<name>AtLeftMargin (defined: the
+% table is set at the left margin, not centered), and the
 % "continued" notes \ContinuedFormat, \ContinuedAboveText and \ContinuedBelowText. What is written inside the
 % environment (the caption and label) is collected first, so that it can go under the table on one page or at the end
 % of the last one.
@@ -235,6 +242,8 @@
 \def\WorPT@place{%
   \def\WorPT@as##1{\expandafter\let\csname WorPT@##1\expandafter\endcsname\csname\WorPT@name##1\endcsname}%
   \WorPT@as{Setup}\WorPT@as{Columns}\WorPT@as{Head}\WorPT@as{Rows}\WorPT@as{Foot}\WorPT@as{Body}%
+  \ifcsname\WorPT@name FirstHead\endcsname\WorPT@as{FirstHead}\def\WorPT@first##1{\WorPT@FirstHead##1}\else\let\WorPT@first\@firstofone\fi
+  \ifcsname\WorPT@name AtLeftMargin\endcsname\WorPT@lefttrue\else\WorPT@leftfalse\fi
   \let\WorPT@set\WorPT@onePage
   \expandafter\ifx\WorPT@setting\WorPT@always \let\WorPT@set\WorPT@severalPages \fi
   \expandafter\ifx\WorPT@setting\WorPT@auto
@@ -245,7 +254,8 @@
 \def\WorPT@onePage{%
   \ifWorPTlandscape\begin{WorPTsidewaysTable}\else\begin{table*}[h!]\fi
   \WorPT@Setup
-  \begin{WorPTtabular}{\WorPT@Columns}\WorPT@Body\end{WorPTtabular}
+  \ifWorPT@left\begin{WorPTinlineTabular}{\WorPT@Columns}\WorPT@Body\end{WorPTinlineTabular}
+  \else\begin{WorPTtabular}{\WorPT@Columns}\WorPT@Body\end{WorPTtabular}\fi
   \WorPT@collected
   \ifWorPTlandscape\end{WorPTsidewaysTable}\else\end{table*}\fi}
 \def\WorPT@severalPages{%

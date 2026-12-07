@@ -12,6 +12,15 @@
 \newif\ifLandScape                       % establish a boolean variable
 \LandScapefalse                           % landscape mode OFF, unless the table needs it (see below); \LandScapetrue always uses it
 
+%--- a table too tall for one page (a long caption, for a large team)
+% auto: on one page when it fits there (a table that floats, like the others); when it doesn't, it is set where its
+%       paste-in block is, and runs on over as many pages as it needs, its headings repeated on each page and its
+%       caption at the end. always: set that way even when it would fit. never: always one page.
+\def\TravelAcrossPages{auto}
+\def\ContinuedFormat{\scriptsize\itshape}                % the "continued" notes where the table breaks
+\def\ContinuedBelowText{continued on next page}           % under each part but the last
+\def\ContinuedAboveText{\tablename~\thetable\ (continued)}  % above each part but the first
+
 %---- table compactness controls
 % If the table is wider than the page's text, the spacing between columns is made smaller, just enough for it to fit,
 % but not below MinSpaceBetweenColumns; if it still does not fit, the table is set in landscape mode.
@@ -83,28 +92,13 @@
   \fi
   \endgroup}
 
-\newenvironment{[INSERTFILENAME]}{%
-\[INSERTFILENAME]Layout
-\ifWorPTlandscape
-  \begin{WorPTsidewaysTable}
-\else
-  \begin{table*}[h!]
-\fi
+%--- the parts of the table (measured, then set): its spacing, the column headings, two rows for each year
+\def\[INSERTFILENAME]Setup{%
 \renewcommand{\arraystretch}{\SpaceBetweenRows} % controls vertical row separation/spacing
 \edef\SpaceBetweenColumns{\the\WorPTcolumnSpace}% the spacing between columns that fits the page
-\setlength{\tabcolsep}{\SpaceBetweenColumns}    % controls horizontal column separation/spacing
-\begin{WorPTinlineTabular}{\[INSERTFILENAME]Columns}\[INSERTFILENAME]Body
-\end{WorPTinlineTabular}}
-{%
-\ifWorPTlandscape
-  \end{WorPTsidewaysTable}
-\else
-  \end{table*}
-\fi
-}
-
-%--- the table itself: measured, then set
-\def\[INSERTFILENAME]Body{%
+\setlength{\tabcolsep}{\SpaceBetweenColumns}}    % controls horizontal column separation/spacing
+\def\[INSERTFILENAME]AtLeftMargin{}              % set at the left margin, not centered
+\def\[INSERTFILENAME]Head{%
 %---- top header line
 \multicolumn{9}{|c|}{\cellcolor{\BannerColor}\color{\BannerFontColor}\BannerFontstyle{Travel Cost Details}}\\
 \multicolumn{3}{|c}{} & \multicolumn{5}{>{\columncolor{\PerTripShadingColor}[\tabcolsep][\PerTripShadingMargin]}c}{\color{\PerTripLabelFontColor}\emph{\textbf{per trip}}} & \\
@@ -114,16 +108,18 @@
 %---- bottom header line
 \YearTripsDestLabelFontstyle{} & \YearTripsDestLabelFontstyle{} & \YearTripsDestLabelFontstyle{} & {\PerTripLabelFontstyle{}} & {\PerTripLabelFontstyle{\color{\PerTripLabelFontColor}{diem}}} & {\PerTripLabelFontstyle{\color{\PerTripLabelFontColor}{Fee}}} & {\PerTripLabelFontstyle{ \color{\PerTripLabelFontColor}{Transp.}}} & {\PerTripLabelFontstyle{\color{\PerTripLabelFontColor}{trip}}} & \\
 %---- lines at bottom of column labels
-\hline \hline
-%---- table data inserted below
-[INSERTLISTOFYEARS]
+\hline \hline}
+%---- table data inserted below (the last year's line closes the table: \WorPTlastLine)
+\def\[INSERTFILENAME]Rows{%
+[INSERTLISTOFYEARS]}
+\def\[INSERTFILENAME]Foot{}
+\def\[INSERTFILENAME]Body{\[INSERTFILENAME]Head\[INSERTFILENAME]Rows\[INSERTFILENAME]Foot}
 
 % COMMENT: the following template generates each row in the table
 [STARTTRAVELYEARTEMPLATE]
 \YearFontstyle{Yr[INSERTYEARNUMBER]} & [NUMBERDOMTRIPS] & domestic & \$[DOMAIRFARE] & \$[DOMPERDIEM] & \$[DOMCONFERENCE] & \$[DOMGROUND] & \$[DOMPERTRIP] & \$[DOMALLTRIPS]\\
                    & [NUMBERINTTRIPS] & intern'l & \$[INTAIRFARE] & \$[INTPERDIEM] & \$[INTCONFERENCE] & \$[INTGROUND] & \$[INTPERTRIP] & \$[INTALLTRIPS]\\ \hline
 [ENDTRAVELYEARTEMPLATE]
-}
 
 % COMMENT: The caption needs some information that is computed from input in the WorPT file. 
 % COMMENT: The information will be defined as a latex \def and incorporated by a call-out to that definition, in the caption
@@ -131,3 +127,7 @@
 [STARTPERPERSONNUMBERTRIPSTEMPLATE]
 \smallIndent \textbf{[TEAMROLE]}: [NUMDOMTRIPS] domestic trip[DOMPLURALITY]; [NUMINTTRIPS] intern'l trip[INTPLURALITY];\newline
 [ENDPERPERSONNUMBERTRIPSTEMPLATE]
+
+%--- the environment (worpt.sty): one float when the table fits on a page; otherwise set where it is written, across
+% as many pages as it needs (\TravelAcrossPages: auto, always or never)
+\WorPTtableEnvironment{[INSERTFILENAME]}{\TravelAcrossPages}{9}

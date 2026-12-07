@@ -35,6 +35,15 @@
 \def\SpaceBetweenRows{1}         % vertical compactness of rows
 \def\SpaceBetweenColumns{1pt}    % spacing between columns
 
+%--- a table too tall for one page (a large team)
+% auto: on one page when it fits there (a table that floats, like the others); when it doesn't, it is set where its
+%       paste-in block is, and runs on over as many pages as it needs, its headings repeated on each page and its
+%       caption at the end. always: set that way even when it would fit. never: always one page.
+\def\HstAcrossPages{auto}
+\def\ContinuedFormat{\scriptsize\itshape}                % the "continued" notes where the table breaks
+\def\ContinuedBelowText{continued on next page}           % under each part but the last
+\def\ContinuedAboveText{\tablename~\thetable\ (continued)}  % above each part but the first
+
 %--- aesthetic preferences
 \def\HeaderColor{Blue}            % column heading color
 \def\LabelColor{White}            % column heading font color
@@ -72,43 +81,33 @@
   \fi
   \endgroup}
 
-\newenvironment{[INSERTFILENAME]}{%
-\[INSERTFILENAME]Layout
-\ifWorPTlandscape
-  \begin{WorPTsidewaysTable}
-\else
-  \begin{table*}
-\fi
+%--- the parts of the table: its spacing, the program and PIs (first page only), the column headings, a row for each
+% team member, and the line that closes it
+\def\[INSERTFILENAME]Setup{%
 \renewcommand{\arraystretch}{\SpaceBetweenRows}  % changes vertical space bet/ rows
-\setlength{\tabcolsep}{\SpaceBetweenColumns}     % changes horizontal spacing bet/ columns
-\begin{WorPTtabular}{\[INSERTFILENAME]Columns}
-
-%--- put the required program number and PI(s) at the top
+\setlength{\tabcolsep}{\SpaceBetweenColumns}}    % changes horizontal spacing bet/ columns
+\def\[INSERTFILENAME]FirstHead{%
 \multicolumn{5}{l}{\textbf{Program \#:} \ProgramID}\\
 \multicolumn{5}{l}{\textbf{Program Admin PI:} \AdminPIname}\\
-\multicolumn{5}{l}{\textbf{Science PI:} \SciencePIname}\\
-
-%--- make colorized top banner labels, the column headers
+\multicolumn{5}{l}{\textbf{Science PI:} \SciencePIname}\\}
+\def\[INSERTFILENAME]Head{%
 \LabelFontstyle{\cellcolor{\HeaderColor}\color{\LabelColor}Contributor} & 
 \LabelFontstyle{\cellcolor{\HeaderColor}\color{\LabelColor}Position} \newline{\LabelFontstyle{\cellcolor{\HeaderColor}\color{\LabelColor}Institution} \newline{\LabelFontstyle{\cellcolor{\HeaderColor}\color{\LabelColor}US/Foreign}}} &
 \LabelFontstyle{\cellcolor{\HeaderColor}\color{\LabelColor}Role} & 
 \LabelFontstyle{\cellcolor{\HeaderColor}\color{\LabelColor}\$?} & 
 \LabelFontstyle{\cellcolor{\HeaderColor}\color{\LabelColor}FTE}\\
-\hline\hline
-%---- start the rows in the table
-[INSERTTABLECONTENT]
-\hline
+\hline\hline}
+%---- the rows (the last row's line is \WorPTkeptLine: \hline, or across pages a line with no page break before it)
+\def\[INSERTFILENAME]Rows{%
+[INSERTTABLECONTENT]}
+\def\[INSERTFILENAME]Foot{\WorPTlastLine}
+\def\[INSERTFILENAME]Body{\[INSERTFILENAME]FirstHead\[INSERTFILENAME]Head\[INSERTFILENAME]Rows\[INSERTFILENAME]Foot}
 
 % COMMENT: The below template defines the layout of the rows
 [STARTROWTEMPLATE]
 [INSERTNAME] & [INSERTJOB] & [INSERTDESC] & [INSERTFUNDING] & [INSERTFTE]\\ \hline
 [ENDROWTEMPLATE]
 
-\end{WorPTtabular}}
-{%
-\ifWorPTlandscape
-  \end{WorPTsidewaysTable}
-\else
-  \end{table*}
-\fi
-}
+%--- the environment (worpt.sty): one float when the table fits on a page; otherwise set where it is written, across
+% as many pages as it needs (\HstAcrossPages: auto, always or never)
+\WorPTtableEnvironment{[INSERTFILENAME]}{\HstAcrossPages}{5}

@@ -84,6 +84,18 @@ You can just comment out your added lines and recompile the document, if you wan
 <tr>
 
 <tr>
+<td><b>A table too tall for one page</b></td>
+<td><pre><code>
+\def\FteAcrossPages{<mark>auto</mark>}   % auto, always or never
+\def\ContinuedFormat{<mark>\scriptsize\itshape</mark>}
+\def\ContinuedBelowText{<mark>continued on next page</mark>}
+\def\ContinuedAboveText{<mark>\tablename~\thetable\ (continued)</mark>}
+</code></pre>
+<i>auto</i> (the default): the table is one float when it fits on a page. When it doesn't (a large team), it is set where its paste-in block is and runs on over as many pages as it needs: the column headings are repeated at the top of each page, "continued" notes mark the breaks, and the caption comes once, at the end. <i>always</i> sets it that way even when it would fit; <i>never</i> always keeps it to one page.
+</td>
+</tr>
+
+<tr>
 <td><b>Table compactness</b></td>
 <td><pre><code>
 \def\SpaceBetweenRows{<mark>1.0</mark>}       % vertical compactness of rows

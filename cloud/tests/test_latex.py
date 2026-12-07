@@ -199,7 +199,8 @@ def test_colored_cells_reach_their_lines(cls, tmp_path):
 @pytest.mark.parametrize('name', ['isANONtasks', 'NOTANONhst', 'isANONtravel'])
 def test_tables_turn_sideways_on_a_page_too_narrow_for_them(name, tmp_path):
     """On a page 3 inches wide these tables don't fit even when their Task or Role column (or, for travel, the spacing
-    between columns) is as small as it may be, so they are set in landscape mode, and fit there."""
+    between columns) is as small as it may be, so they are set in landscape mode, and fit there (over more than one turned
+    page if need be)."""
     if not shutil.which('pdftotext'): pytest.skip('pdftotext is not installed')
     shutil.copy(TEMPLATE_DIR / 'worpt.sty', tmp_path)
     (tmp_path / f'{name}.tex').write_text(build(load(CASES[1]), [name])[name])
@@ -209,7 +210,8 @@ def test_tables_turn_sideways_on_a_page_too_narrow_for_them(name, tmp_path):
     log = (tmp_path / 'doc.log').read_text(errors='replace')
     assert not [l for l in log.splitlines() if l.startswith('!')] and 'Overfull \\hbox' not in log and 'worpt Warning' not in log
     xml = subprocess.run(['pdftotext', '-bbox', 'doc.pdf', '-'], cwd=tmp_path, capture_output=True, text=True).stdout
-    assert [sideways for sideways, words in pages(xml) if words] == [True], name
+    assert set(sideways for sideways, words in pages(xml) if words) == {True}, name      # every page turned (a turned page is only
+    # 3 inches tall here, so a long table runs on over more turned pages)
 
 
 @pytest.mark.parametrize('years', [1, 2, 3])
@@ -626,4 +628,56 @@ def test_planned_papers_list(cls, tmp_path):
     first = next(k for k, (x, w) in enumerate(starts) if w == 'Paper')
     in_list = starts[first:next(k for k, (x, w) in enumerate(starts) if w == 'Short:')]
     assert len(in_list) > 4 and all(abs(x - text_x) < 0.5 for x, w in in_list), (cls, text_x, in_list)   # no indent, first line or later
+    assert not outside_block(tmp_path, tmp_path / 'doc.pdf'), cls
+
+
+def big_plan(people=40, lines=0):
+    """`people` team members, each on a task and with trips and a role text; `lines` non-labor budget lines."""
+    from worpt.model import Item, NonlaborItem
+    from test_tables import proposal, task, person
+    import dataclasses
+    team = [person(f'p{k}', 'PI' if k == 0 else 'co-I(1)' if k % 3 else 'coll(1)', f'Person{k:02d}', us=k % 3 != 0, trips=[(1, k % 2)] * 3)
+            for k in range(people)]
+    for k, m in enumerate(team): m.task_summary = f'Leads part {k} of the analysis and writes it up for the team.'
+    goals = [Item('Category', children=[task(f'Task {k}', [(m.id, 4, 0)], (1, 1), (3, 52)) for k, m in enumerate(team)])]
+    P = proposal(goals, team, n_years=3)
+    return dataclasses.replace(P, nonlabor=[NonlaborItem(f'Budget line {k}', [1000, 1000, 1000]) for k in range(lines)])
+
+
+@pytest.mark.parametrize('name, plan', [('isANONtasks', lambda: tall_plan(9, 12)), ('isANONfte', lambda: big_plan(40)), ('NOTANONfte', lambda: big_plan(40)),
+                                        ('NOTANONhst', lambda: big_plan(30)), ('isANONnonlabor', lambda: big_plan(3, lines=60))])
+@pytest.mark.parametrize('cls', ['article', '{aastex702}', '[twocolumn]{aastex702}', 'revtex4-2'])
+def test_every_table_runs_over_pages_when_it_is_too_tall(name, plan, cls, tmp_path):
+    """Like the schedule, task list and work-effort tables: one float when it fits, else set where it is written over as
+    many pages as it needs, its headings on every page, "continued" notes at the breaks, the caption once at the end."""
+    if not works(cls): pytest.skip(f'{cls} does not work on this machine, even without WorPT')
+    if not shutil.which('pdftotext'): pytest.skip('pdftotext is not installed')
+    shutil.copy(TEMPLATE_DIR / 'worpt.sty', tmp_path)
+    (tmp_path / f'{name}.tex').write_text(build(plan(), [name])[name])
+    (tmp_path / 'doc.tex').write_text(documentclass(cls) + '\n' + paste_in('worpt') + EDGES + '\\begin{document}\n' + front(cls) +
+                                      f'Before the table, see Table~\\ref{{tab:{name}}}.\n\n' + paste_in(name) + '\nAfter the table.\n\\end{document}\n')
+    log, text = compile_doc(tmp_path)
+    assert not [l for l in log.splitlines() if l.startswith('!')], (name, cls)
+    breaks = text.count('continued on next page')
+    assert breaks >= 1 and text.count('(continued)') == breaks, (name, cls, breaks)
+    assert 'Overfull \\hbox' not in log and text.count('??') == (name == 'isANONnonlabor'), (name, cls)   # (its caption points to the
+    assert not outside_block(tmp_path, tmp_path / 'doc.pdf'), (name, cls)                    # travel table, not in this document)
+    if name == 'NOTANONhst': assert text.count('Program Admin PI') == 1                 # the program and PIs: first page only
+
+
+@pytest.mark.parametrize('cls', ['article', '{aastex702}', '[twocolumn]{aastex702}', 'revtex4-2'])
+def test_the_travel_table_can_be_set_where_it_is_written(cls, tmp_path):
+    """The travel table has two rows a year, so it is never too tall for a page by itself; with \\TravelAcrossPages set to
+    always it is set where it is written, as a table across pages is, its caption (the trips per person) under it."""
+    if not works(cls): pytest.skip(f'{cls} does not work on this machine, even without WorPT')
+    if not shutil.which('pdftotext'): pytest.skip('pdftotext is not installed')
+    shutil.copy(TEMPLATE_DIR / 'worpt.sty', tmp_path)
+    (tmp_path / 'isANONtravel.tex').write_text(build(big_plan(12), ['isANONtravel'])['isANONtravel'])
+    block = re.sub(r'(\\input\{isANONtravel\}[^\n]*\n)', lambda m: m.group(1) + '\\def\\TravelAcrossPages{always}\n', paste_in('isANONtravel'), count=1)
+    assert 'TravelAcrossPages{always}' in block
+    (tmp_path / 'doc.tex').write_text(documentclass(cls) + '\n' + paste_in('worpt') + EDGES + '\\begin{document}\n' + front(cls) +
+                                      'Before the table, see Table~\\ref{tab:isANONtravel}.\n\n' + block + '\nAfter the table.\n\\end{document}\n')
+    log, text = compile_doc(tmp_path)
+    assert not [l for l in log.splitlines() if l.startswith('!')] and 'Overfull \\hbox' not in log and '??' not in text, cls
+    assert 'Person11' in text.replace('\n', ' ') or 'co-I' in text, cls
     assert not outside_block(tmp_path, tmp_path / 'doc.pdf'), cls

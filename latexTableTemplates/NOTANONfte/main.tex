@@ -37,6 +37,15 @@
 \def\FteUnfundedSummaryText{Total Unfunded Work Effort}        % unfunded summary text
 \def\FteBothSummaryText{Total Funded $+$ Unfunded Work Effort} % total summary text
 
+%--- a table too tall for one page (a large team)
+% auto: on one page when it fits there (a table that floats, like the others); when it doesn't, it is set where its
+%       paste-in block is, and runs on over as many pages as it needs, its headings repeated on each page and its
+%       caption at the end. always: set that way even when it would fit. never: always one page.
+\def\FteAcrossPages{auto}
+\def\ContinuedFormat{\scriptsize\itshape}                % the "continued" notes where the table breaks
+\def\ContinuedBelowText{continued on next page}           % under each part but the last
+\def\ContinuedAboveText{\tablename~\thetable\ (continued)}  % above each part but the first
+
 %--- making zeros appear fainter
 %    this definition is hard-coded into the WorPT script
 \def\FaintZeros#1{{\color{gray!40}{#1}}}
@@ -49,27 +58,29 @@
 |l|l|*{\LastYearPlusOne}{c|}
 }
 
-\newenvironment{[INSERTFILENAME]}{%
-\begin{table*}[h!]                              % \begin{table} makes caption have same width as table
+%--- the parts of the table: its spacing, the column headings, the three sections (funded, unfunded, both), and the
+% line that closes it. (A banner stays with the section's first row: no page break right under it.)
+\def\[INSERTFILENAME]Layout{\global\WorPTlandscapefalse}% never turned sideways
+\def\[INSERTFILENAME]Setup{%
 \renewcommand{\arraystretch}{\SpaceBetweenRows} % controls vertical row separation/spacing
-\setlength{\tabcolsep}{\SpaceBetweenColumns}    % controls horizontal column separation/spacing
-\begin{WorPTtabular}{\[INSERTFILENAME]Columns}
-%--- generate the top column headers
+\setlength{\tabcolsep}{\SpaceBetweenColumns}}   % controls horizontal column separation/spacing
+\def\[INSERTFILENAME]Head{%
 \hline
 \multirow{2}{*}{\NameLabelFontstyle{Name}} & \multirow{2}{*}{\RoleLabelFontstyle{Role}} & \multicolumn{[INSERTLASTYEARPLUSONE]}{c|}{\CommitmentLabelFontstyle{Commitment (FTE)}}\\
 
 %--- generate the lower column headers
 \cline{3-[INSERTLASTYEARPLUSTHREE]}
-{} & {} [INSERTLISTOFYEARLABELS] & \TotalLabelFontstyle{Total}\\
+{} & {} [INSERTLISTOFYEARLABELS] & \TotalLabelFontstyle{Total}\\}
 
 % COMMENT: the following template is used for each entry in the list that is inserted above in INSERTLISTOFYEARLABELS
 [STARTYEARLABELTEMPLATE]
  & \YearLabelFontstyle{Y[INSERTYEARNUMBER]}
 [ENDYEARLABELTEMPLATE]
 
+\def\[INSERTFILENAME]Rows{%
 % ==============================================   FUNDED FTEs
 %--- banner for the Work Efforts Funded By This Proposal
-\multicolumn{[INSERTLASTYEARPLUSTHREE]}{|c|}{\cellcolor{\SectionBannerColor}\color{\SectionBannerFontColor}\SectionBannerFontstyle{\FteFundedBannerText}}\\
+\multicolumn{[INSERTLASTYEARPLUSTHREE]}{|c|}{\cellcolor{\SectionBannerColor}\color{\SectionBannerFontColor}\SectionBannerFontstyle{\FteFundedBannerText}}\\\WorPTkeepWithNext
 [INSERTFUNDEDWORKEFFORTLIST]
 % COMMENT: the below is the colorized last line of the section providing sums per year for the TOTAL WORK FUNDED EFFORT category
 \FaintHorizontalLine\arrayrulecolor{black}
@@ -77,7 +88,7 @@
 
 % ==============================================   UNFUNDED FTEs
 %---- banner for the Work Effort NOT Funded By This Proposal section 
-\multicolumn{[INSERTLASTYEARPLUSTHREE]}{|c|}{\cellcolor{\SectionBannerColor}\color{\SectionBannerFontColor}\SectionBannerFontstyle{\FteUnfundedBannerText}}\\
+\multicolumn{[INSERTLASTYEARPLUSTHREE]}{|c|}{\cellcolor{\SectionBannerColor}\color{\SectionBannerFontColor}\SectionBannerFontstyle{\FteUnfundedBannerText}}\\\WorPTkeepWithNext
 [INSERTUNFUNDEDWORKEFFORTLIST]
 % COMMENT: the below is the colorized last line of the section providing sums per year for the TOTAL WORK UNFUNDED EFFORT category
 \FaintHorizontalLine\arrayrulecolor{black}
@@ -85,11 +96,14 @@
 
 % ==============================================   FUNDED + UNFUNDED FTEs
 %--- both FUNDED and UNFUNDED work efforts
-\multicolumn{[INSERTLASTYEARPLUSTHREE]}{|c|}{\cellcolor{\SectionBannerColor}\color{\SectionBannerFontColor}\SectionBannerFontstyle{\FteBothBannerText}}\\
+\multicolumn{[INSERTLASTYEARPLUSTHREE]}{|c|}{\cellcolor{\SectionBannerColor}\color{\SectionBannerFontColor}\SectionBannerFontstyle{\FteBothBannerText}}\\\WorPTkeepWithNext
 [INSERTBOTHWORKEFFORTLIST]
 % COMMENT: the below is the colorized last line of the section providing sums per year for the TOTAL WORK EFFORT category
 \FaintHorizontalLine\arrayrulecolor{black}
 \multicolumn{2}{|l}{\TotalWorkEffortFontstyle{\color{\TotalWorkEffortFontColor}\FteBothSummaryText}} [INSERTLISTOFANNUALBOTHTOTALS] & \multicolumn{1}{c|}{\color{\TotalWorkEffortFontColor}[INSERTBOTHTOTALOVERYEAR]}\\
+}
+\def\[INSERTFILENAME]Foot{\WorPTlastLine}
+\def\[INSERTFILENAME]Body{\[INSERTFILENAME]Head\[INSERTFILENAME]Rows\[INSERTFILENAME]Foot}
 
 % COMMENT: the 2 below templates generate a row for each team member under the this (funded, unfunded, or both) category
 % COMMENT: these are glued together with end of line characters into single string which replaces INSERTWORKEFFORTLIST above
@@ -115,8 +129,6 @@
  & \multicolumn{1}{c}{\color{\TotalWorkEffortFontColor}[INSERTTOTALFTEPERYEAR]} 
 [ENDANNUALTOTALFTETEMPLATE]
 
-\hline
-\end{WorPTtabular}}
-{%
-\end{table*}
-}
+%--- the environment (worpt.sty): one float when the table fits on a page; otherwise set where it is written, across
+% as many pages as it needs (\FteAcrossPages: auto, always or never)
+\WorPTtableEnvironment{[INSERTFILENAME]}{\FteAcrossPages}{[INSERTLASTYEARPLUSTHREE]}

@@ -381,6 +381,13 @@ def _lastname(c, e):
     return m.last + tag_tex(m, '\\WorPTteamTag')
 
 
+def _closing(rows, t, line):
+    """The last row's \\hline as `line` (\\WorPTlastLine or \\WorPTkeptLine, worpt.sty): in a table across pages, a line with no
+    page break before it, so the end of the table stays with its caption. Only in a template that can run across pages."""
+    k = rows.rfind('\\\\ \\hline')
+    return rows[:k] + '\\\\ ' + line + rows[k + len('\\\\ \\hline'):] if k >= 0 and 'WorPTtableEnvironment' in t else rows
+
+
 def tasks_named(c):
     t = jsub(template('NOTANONtasks'), r'\[INSERTFILENAME\]', 'NOTANONtasks')
     t, cat = extract(t, 'STARTCATEGORYENTRYTEMPLATE', 'ENDCATEGORYENTRYTEMPLATE')
@@ -429,7 +436,7 @@ def tasks_anonymous(c):
             out.append(jrep(jrep(banner, '[INSERTCATEGORYID]', row['label']), '[INSERTCATEGORYTITLE]', row['title']))
             continue
         roles = [c['people'][e['id']]['newrole'] for e in row['experts']]          # FIX-5: team shows as "team"
-        experts = TEAM if roles == [TEAM] else _consolidate(roles)
+        experts = TEAM if TEAM in roles else _consolidate(roles)                    # the whole team is on it: just 'team'
         tags = [(c['people'][e['id']]['m'].tag or '').strip() if c['people'][e['id']]['m'] else '' for e in row['experts']]
         if experts != TEAM and any(tags):              # tagged roles merge only with the same tag: worpt.sty picks the list shown
             experts = '\\WorPTteamChoice{' + experts + '}{' + _consolidate(roles, tags) + '}'
@@ -510,7 +517,7 @@ def hst(c):
         s = jsub(s, r'\[INSERTDESC\]', m.task_summary)
         s = jsub(s, r'\[INSERTFUNDING\]', 'Y' if q['funded_total'] > 0 else 'N')
         out.append(jsub(s, r'\[INSERTFTE\]', q['total'][0]))
-    t = jrep(t, '[INSERTTABLECONTENT]', '\n'.join(out))
+    t = jrep(t, '[INSERTTABLECONTENT]', _closing('\n'.join(out), t, '\\WorPTkeptLine'))
     pi = pis.get('pi', '')                                                    # FIX-3: the full name
     t = jsub(t, r'\[INSERTADMINPINAME\]', pis.get('adminpi', pi), every=False)
     return jsub(t, r'\[INSERTSCIENCEPINAME\]', pis.get('scipi', pi), every=False)
@@ -658,7 +665,7 @@ def travel(c):
                 s = jsub(s, r'\[' + tag + f + r'\]', dollars(cost[kind][part][y]), every=False)
             s = jsub(s, r'\[' + tag + r'ALLTRIPS\]', dollars(cost[kind]['trip'][y] * trips[y, k]), every=False)
         years.append(s)
-    t = jrep(t, '[INSERTLISTOFYEARS]', '\n'.join(years))
+    t = jrep(t, '[INSERTLISTOFYEARS]', _closing('\n'.join(years), t, '\\WorPTlastLine'))
     t, persont = extract(t, 'STARTPERPERSONNUMBERTRIPSTEMPLATE', 'ENDPERPERSONNUMBERTRIPSTEMPLATE')
     plural = lambda k: '' if k == 1 else 's'                                                          # FIX-4
     lines = []

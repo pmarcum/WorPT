@@ -70,9 +70,12 @@ def test_fix4_trip_caption_singular_and_within_grant_years():
     assert '1 domestic trip;' in line or '1 domestic trip ' in line or line.count('1 domestic trip') == 1 and '1 domestic trips' not in line
 
 
-def test_fix5_team_with_named_experts_in_anonymous_tasks():
-    out = build(proposal([Item('G', children=[task('t', [('a', 4, 0), ('b', 2, 0), ('team', 1, 0)])])]), ['isANONtasks'])['isANONtasks']
-    assert 'co-I(1), team' in out
+def test_anonymous_tasks_show_team_alone_when_the_team_is_on_a_task():
+    """As in the named task list: "team" (everyone not named on the task) already covers the named experts, so the cell
+    says just "team", not "co-I(1), team" (decided Dec 3, 2026). A task without "team" lists its roles as before."""
+    out = build(proposal([Item('G', children=[task('t', [('a', 4, 0), ('b', 2, 0), ('team', 1, 0)]), task('u', [('a', 4, 0), ('b', 2, 0)])])]),
+                ['isANONtasks'])['isANONtasks']
+    assert 'co-I(1), team' not in out and re.search(r'& team\\\\', out) and re.search(r'& co-I\(1\)\\\\', out), out
 
 
 def test_named_tasks_show_team_alone_when_the_team_is_on_a_task():

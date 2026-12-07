@@ -29,6 +29,15 @@
 \def\TravelSubcatAmountFontstyle#1{\textit{#1}}% italicize "domestic" and "international" Travel budget values 
 \def\TravelSubcatTotalFontstyle#1{\textit{#1}} % italicize budget amounts under Total, and "Domestic" / "International" Travel lines 
 
+%--- a table too tall for one page (a long budget)
+% auto: on one page when it fits there (a table that floats, like the others); when it doesn't, it is set where its
+%       paste-in block is, and runs on over as many pages as it needs, its headings repeated on each page and its
+%       caption at the end. always: set that way even when it would fit. never: always one page.
+\def\NonlaborAcrossPages{auto}
+\def\ContinuedFormat{\scriptsize\itshape}                % the "continued" notes where the table breaks
+\def\ContinuedBelowText{continued on next page}           % under each part but the last
+\def\ContinuedAboveText{\tablename~\thetable\ (continued)}  % above each part but the first
+
 %---- definitions used by the script in the caption and should not be altered by user
 \def\LastYearPlusOne{[INSERTLASTYEARPLUSONE]}
 
@@ -37,21 +46,19 @@
   |l|*{\LastYearPlusOne}{l|}
 }
 
-\newenvironment{[INSERTFILENAME]}{%
-\begin{table*}[h!]
-% ---- adjust to control vertical row separation/spacing, comment-out if not needed
+%--- the parts of the table: its spacing, the column headings, a row for each budget line, and the travel rows that close it
+\def\[INSERTFILENAME]Layout{\global\WorPTlandscapefalse}% never turned sideways
+\def\[INSERTFILENAME]Setup{%
 \renewcommand{\arraystretch}{\SpaceBetweenRows} % controls vertical row separation/spacing
-% ---- adjust to control horizontal column separation/spacing, comment-out if not needed
-\setlength{\tabcolsep}{\SpaceBetweenColumns}    % controls horizontal column separation/spacing
-\begin{WorPTinlineTabular}{\[INSERTFILENAME]Columns}
+\setlength{\tabcolsep}{\SpaceBetweenColumns}}   % controls horizontal column separation/spacing
+\def\[INSERTFILENAME]AtLeftMargin{}              % set at the left margin, not centered
+\def\[INSERTFILENAME]Head{%
 \hline
-
 %---- top header line
 \multicolumn{[INSERTLASTYEARPLUSTWO]}{|c|}{\cellcolor{\BannerColor}\color{\BannerFontColor}\BannerFontstyle{Equipment, Travel, Supplies, Page Charges}}\\ 
-
 %---- second header line 
 {\color{\CostLabelColor}\ColumnFontstyle{Cost Category}} [INSERTYEARLABELLIST] & {\color{\TotalLabelColor}\TotalFontstyle{Total}}\\
-\hline
+\hline}
 
 % COMMENT: the template below is a single item for the year label list. The script glues together all the needed items into a single 
 % COMMENT: string and replaces INSERTYEARLABELLIST above
@@ -60,18 +67,19 @@
 [ENDYEARLABELTEMPLATE]
 
 %---- table data inserted below
-[INSERTNONLABORCOSTSLIST]
+\def\[INSERTFILENAME]Rows{%
+[INSERTNONLABORCOSTSLIST]}
 
-%---- insert the rolled-up travel costs at bottom of table
+%---- the rolled-up travel costs at the bottom of the table (kept together, and with the caption)
+\def\[INSERTFILENAME]Foot{%
 %---- first, insert the domestic and international rolled-up totals
-\MajorCatFontstyle{Travel} [INSERTTRAVELSUMMARYLIST] & \MajorCatTotalFontstyle{\$[TRAVELSUMALLYEARS]}\\
-
+\MajorCatFontstyle{Travel} [INSERTTRAVELSUMMARYLIST] & \MajorCatTotalFontstyle{\$[TRAVELSUMALLYEARS]}\\\WorPTkeepWithNext
 %---------- then insert only the domestic travel rolled-up totals
-\TravelSubcatFontstyle{~~~Domestic} [INSERTTRAVELDOMESTICLIST] & \TravelSubcatTotalFontstyle{\$[DOMSUMALLYEARS]}\\
-
+\TravelSubcatFontstyle{~~~Domestic} [INSERTTRAVELDOMESTICLIST] & \TravelSubcatTotalFontstyle{\$[DOMSUMALLYEARS]}\\\WorPTkeepWithNext
 %---------- then insert only the international travel rolled-up totals
-\TravelSubcatFontstyle{~~~Intern'l} [INSERTTRAVELINTERNATIONALLIST] & \TravelSubcatTotalFontstyle{\$[INTSUMALLYEARS]}\\
-\hline
+\TravelSubcatFontstyle{~~~Intern'l} [INSERTTRAVELINTERNATIONALLIST] & \TravelSubcatTotalFontstyle{\$[INTSUMALLYEARS]}\\\WorPTkeepWithNext
+\WorPTlastLine}
+\def\[INSERTFILENAME]Body{\[INSERTFILENAME]Head\[INSERTFILENAME]Rows\[INSERTFILENAME]Foot}
 
 % COMMENT: the below template generates a row of nonlabor costs. The script generates several rows using template,
 % COMMENT: and glues them together with end of line character, and replaces INSERTNONLABORCOSTSLIST
@@ -97,8 +105,6 @@
  & \TravelSubcatAmountFontstyle{\$[INSERTTRAVELFORTHISYEAR]}
 [ENDPERYEARDOMINTTEMPLATE]
 
-\end{WorPTinlineTabular}
-}
-{%
-\end{table*}
-}
+%--- the environment (worpt.sty): one float when the table fits on a page; otherwise set where it is written, across
+% as many pages as it needs (\NonlaborAcrossPages: auto, always or never)
+\WorPTtableEnvironment{[INSERTFILENAME]}{\NonlaborAcrossPages}{\the\numexpr\LastYearPlusOne+1\relax}

@@ -11,6 +11,15 @@
 % ___________________________________________
 \LandScapefalse                % landscape mode OFF, unless the table needs it (see MinTitleWidth); \LandScapetrue always uses it
 
+%--- a table too tall for one page (a long work plan)
+% auto: on one page when it fits there (a table that floats, like the others); when it doesn't, it is set where its
+%       paste-in block is, and runs on over as many pages as it needs, its headings repeated on each page and its
+%       caption at the end. always: set that way even when it would fit. never: always one page.
+\def\TasksAcrossPages{auto}
+\def\ContinuedFormat{\scriptsize\itshape}                % the "continued" notes where the table breaks
+\def\ContinuedBelowText{continued on next page}           % under each part but the last
+\def\ContinuedAboveText{\tablename~\thetable\ (continued)}  % above each part but the first
+
 %---- column widths
 % The table is as wide as the page's text (in a two-column document it spans both columns). The "Task" column gets the
 % width the other columns leave (a long title takes more than one line). If less than MinTitleWidth is left, the table
@@ -63,26 +72,24 @@
   \fi
   \endgroup}
 
-\newenvironment{[INSERTFILENAME]}{%
-\[INSERTFILENAME]Layout
-\ifWorPTlandscape
-  \begin{WorPTsidewaysTable}
-\else
-  \begin{table*}[h!]  % \begin{table} needed to make bottom table caption have same width as table
-\fi
+%--- the parts of the table: its spacing, the column headings, a row for each category and task, and what closes it
+\def\[INSERTFILENAME]Setup{%
 \renewcommand{\arraystretch}{\SpaceBetweenRows} % controls vertical row separation/spacing
-\setlength{\tabcolsep}{\SpaceBetweenColumns}    % controls horizontal column separation/spacing
-\begin{WorPTtabular}{\[INSERTFILENAME]Columns}
-
-%--- make colorized top banner labels, the column headers
+\setlength{\tabcolsep}{\SpaceBetweenColumns}}   % controls horizontal column separation/spacing
+\def\[INSERTFILENAME]Head{%
 \hline
 \multirow{2}{*}{\ColumnLabelFontstyle{Task Description}} & \multicolumn{2}{c}{\ColumnLabelFontstyle{Start}} & \multicolumn{2}{!{\color{\YearQuarterLineColor}\vrule}c||}{\ColumnLabelFontstyle{Finish}} & \ColumnLabelFontstyle{Task} & \ColumnLabelFontstyle{Team}\\
 \cline{2-5}
-\rule{0pt}{12pt} & {\color{\YearFontColor}Y} & Q & {\color{\YearFontColor}Y} & Q & \ColumnLabelFontstyle{Lead} & \ColumnLabelFontstyle{Expertise}\\
+\rule{0pt}{12pt} & {\color{\YearFontColor}Y} & Q & {\color{\YearFontColor}Y} & Q & \ColumnLabelFontstyle{Lead} & \ColumnLabelFontstyle{Expertise}\\}
+\def\[INSERTFILENAME]Rows{%
+[INSERTSUMMARIES]}
+\def\[INSERTFILENAME]Foot{\WorPTlastLine}
+\def\[INSERTFILENAME]Body{\[INSERTFILENAME]Head\[INSERTFILENAME]Rows\[INSERTFILENAME]Foot}
 
 % COMMENT: the below template creates a colorized banner with the task category identification and title, for each task category
+% COMMENT: (no page break right under a banner: it stays with the category's first task)
 [STARTBANNERTEMPLATE]
-\multicolumn{7}{|c|}{\cellcolor{\SectionColor}\color{\SectionFontColor}\SectionFontstyle{Task [INSERTCATEGORYID]: [INSERTCATEGORYTITLE]}}\\
+\multicolumn{7}{|c|}{\cellcolor{\SectionColor}\color{\SectionFontColor}\SectionFontstyle{Task [INSERTCATEGORYID]: [INSERTCATEGORYTITLE]}}\\\WorPTkeepWithNext
 [ENDBANNERTEMPLATE]
 
 % COMMENT: the below template generates a table row for each task under the given task category
@@ -90,14 +97,6 @@
 [INSERTTASKID]: {[INSERTTASKTITLE]}  & {\color{\YearFontColor}[INSERTSTARTYEAR]} & [INSERTSTARTQTR] & {\color{\YearFontColor}[INSERTFINISHYEAR]} & [INSERTFINISHQTR] & [INSERTLEADROLE] & [INSERTEXPERTISEROLE]\\
 [ENDTASKTEMPLATE]
 
-[INSERTSUMMARIES]
-
-\hline
-\end{WorPTtabular}}
-{%
-\ifWorPTlandscape
-  \end{WorPTsidewaysTable}
-\else
-  \end{table*}
-\fi
-}
+%--- the environment (worpt.sty): one float when the table fits on a page; otherwise set where it is written, across
+% as many pages as it needs (\TasksAcrossPages: auto, always or never)
+\WorPTtableEnvironment{[INSERTFILENAME]}{\TasksAcrossPages}{7}
