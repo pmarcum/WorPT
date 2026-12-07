@@ -120,6 +120,7 @@ def compute(members, goals, n_years, weeks_per_fte=52, rounding='nearest'):
     tree = label_tree(goals)
     leaves = [(lab, it) for lab, d, it, _ in tree if d > 0 and not it.children]
     for lab, d, it, _ in tree:
+        if not (it.title or '').strip(): checks.append(Check('warn', lab, 'has no title'))
         if it.children and it.assignments:
             checks.append(Check('fix', lab, 'has subtasks and its own effort; move its effort into a subtask (not counted until then)'))
         if d == 0 and not it.children:

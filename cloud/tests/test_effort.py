@@ -223,3 +223,9 @@ def test_more_than_one_fte_in_a_year_warns():
     r = one_task([Member('a')], [Assignment('a', 60, lead=True)], start=(1, 1), end=(1, 52), n_years=2)       # 60 weeks in one year
     assert ('warn', 'a', 'has more than 1.0 FTE in year 1 (1.15)') in [(c.level, c.item, c.message) for c in r['checks']]
     assert [(c.person, c.weeks) for c in r['checks'] if 'FTE in year' in c.message] == [('a', [[0, 51]])]
+
+
+def test_an_item_with_no_title_is_flagged_and_still_counted():
+    r = compute([Member('a')], [Item(' ', children=[Item('', start=(1, 1), end=(1, 52), assignments=[Assignment('a', 26, lead=True)])])], 1)
+    assert [(c.level, c.item, c.message) for c in r['checks']] == [('warn', 'A', 'has no title'), ('warn', 'A1', 'has no title')]
+    assert r['weeks'][0, 0] == pytest.approx(26)
