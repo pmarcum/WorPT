@@ -31,12 +31,6 @@ def year_week(w):
     return None if w is None else (int(w) // WEEKS_PER_YEAR + 1, int(w) % WEEKS_PER_YEAR + 1)
 
 
-def week_span(a, b):
-    """Weeks a to b (counted from 0 over the project) as text: "Y1 W15-W20", or "Y1 W50-Y2 W3"."""
-    (ya, wa), (yb, wb) = year_week(a), year_week(b)
-    return f'Y{ya} W{wa}' + ('' if a == b else f'\u2013W{wb}' if ya == yb else f'\u2013Y{yb} W{wb}')
-
-
 @dataclass
 class Member:
     id: str
@@ -175,15 +169,7 @@ def compute(members, goals, n_years, weeks_per_fte=52, rounding='nearest'):
     for m, t in zip(members, person_total[:, 0]):
         if t == 0: checks.append(Check('fix', m.id, 'is on no item, so no effort is counted for them'))
 
-    # Over full time: in some weeks, with each item's effort spread evenly over its timeline; and in a year, in FTE.
-    load = W @ np.divide(inside, span[:, None], out=np.zeros(inside.shape), where=span[:, None] > 0)    # (P, weeks)
-    over = load > 1 + 1e-9
-    edges = np.diff(np.pad(over, ((0, 0), (1, 1))).astype(int), axis=1)                             # +1 where a run starts, -1 after it ends
-    for pi in np.nonzero(over.any(1))[0]:
-        runs = list(zip(np.nonzero(edges[pi] == 1)[0], np.nonzero(edges[pi] == -1)[0] - 1))
-        when = ', '.join(week_span(a, b) for a, b in runs[:3]) + (f' and {len(runs) - 3} more stretches' if len(runs) > 3 else '')
-        checks.append(Check('warn', ids[pi], f'has more than full time in {when} (up to {load[pi].max():.2f} FTE), with the effort spread evenly over each timeline',
-                            ids[pi], [[int(a), int(b)] for a, b in runs]))
+    # Over full time in a year, in FTE (not week by week: effort is not spread evenly over a timeline in practice).
     for pi, ys in ((pi, np.nonzero(fte_t[pi] > 1 + 1e-9)[0]) for pi in range(len(members))):
         if len(ys): checks.append(Check('warn', ids[pi], 'has more than 1.0 FTE in ' + ', '.join(f'year {y + 1} ({fte_t[pi, y]:.2f})' for y in ys),
                                         ids[pi], [[int(y) * WEEKS_PER_YEAR, int(y) * WEEKS_PER_YEAR + WEEKS_PER_YEAR - 1] for y in ys]))

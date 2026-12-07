@@ -204,16 +204,11 @@ def test_more_effort_than_the_timeline_has_weeks_warns():
     assert r['checks'] == []                                           # exactly full time is fine
 
 
-def test_overlapping_items_over_full_time_warn():
-    """Two items, each fine alone, overlap in weeks 11-20: 0.6 + 0.6 = 1.2 FTE there."""
+def test_overlapping_items_over_full_time_in_some_weeks_do_not_warn():
+    """Two items overlapping in weeks 11-20 (0.6 + 0.6 FTE there): only a year over 1.0 FTE is flagged, not some weeks."""
     m = [Member('a', fte_accuracy=0.01)]
     goals = [Item('G', children=[Item('x', start=(1, 1), end=(1, 20), assignments=[Assignment('a', 12, lead=True)]),
                                  Item('y', start=(1, 11), end=(1, 30), assignments=[Assignment('a', 12, lead=True)])])]
-    r = compute(m, goals, 2)
-    assert [(c.level, c.item, c.message) for c in r['checks']] == \
-        [('warn', 'a', 'has more than full time in Y1 W11–W20 (up to 1.20 FTE), with the effort spread evenly over each timeline')]
-    assert (r['checks'][0].person, r['checks'][0].weeks) == ('a', [[10, 19]])          # for marking the plan: who, and which weeks
-    goals[0].children[1].start, goals[0].children[1].end = (1, 21), (1, 40)        # no longer overlapping
     assert compute(m, goals, 2)['checks'] == []
 
 
