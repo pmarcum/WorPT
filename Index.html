@@ -166,6 +166,7 @@ input.wk.fill,.fillnum{color:var(--accent2)}                                /* w
 .tl.cal{background-image:var(--calbg)}
 .tl.leaf{touch-action:none}
 .sg-head .tl{height:auto}
+.yh:nth-of-type(even),.qh.alt{background:rgba(140,120,80,.10)}
 .yh{grid-column:span 4;text-align:center;font-family:var(--mono);font-size:11px;padding:3px 0;border-left:1px solid #b8b0a1}
 .qh{text-align:center;font-family:var(--mono);font-size:10px;color:var(--muted);padding:2px 0 5px;border-left:1px solid #cfc8bb}
 .qh.y{border-left-color:#b8b0a1}
@@ -673,7 +674,7 @@ function viewProposals() {
     'You are not on any work plan yet. Ask one of a work plan\'s full editors to add you; they need the Google email you sign in with, ' + (S.cfg ? S.cfg.email : '') + '.';
   return '<div class="row" style="margin-bottom:12px"><h1 style="margin:0;font-size:17px">Proposal Work Plans</h1>' +
     (S.cfg && S.cfg.access === 'admin' ? '<span class="muted">(as an admin you see every work plan)</span>' : '') +
-    (canCreate ? '<button type="button" class="btn primary" style="margin-left:auto" data-act="newProposal">New proposal work plan</button>' : '') + '</div>' +
+    (canCreate ? '<button type="button" title="Start a new work plan; you choose its title, program and years." class="btn primary" style="margin-left:auto" data-act="newProposal">New proposal work plan</button>' : '') + '</div>' +
     (list ? '<div class="plist">' + list + '</div>' : '<p class="empty">' + esc(empty) + '</p>');
 }
 
@@ -955,8 +956,10 @@ const calBg = w => {
     'repeating-linear-gradient(to right,' + line('#cfc8bb', 0) + ',transparent ' + px(d) + ' ' + px(q) + '),' +
     'repeating-linear-gradient(to right,transparent 0 ' + px(5 * w) + ',' + line('#e2dcd0', 5 * w) + ',transparent ' + px(5 * w + d) + ' ' + px(9 * w) + ',' +
     line('#e2dcd0', 9 * w) + ',transparent ' + px(9 * w + d) + ' ' + px(q) + '),' +
-    'repeating-linear-gradient(to right,' + line('#efebe3', 0) + ',transparent ' + px(d) + ' ' + px(w) + ')';
+    'repeating-linear-gradient(to right,' + line('#efebe3', 0) + ',transparent ' + px(d) + ' ' + px(w) + '),' +
+    'repeating-linear-gradient(to right,transparent 0 ' + px(52 * w) + ',' + YEAR_SHADE + ' ' + px(52 * w) + ' ' + px(104 * w) + ')';   // every other year shaded
 };
+const YEAR_SHADE = 'rgba(140,120,80,.10)';
 // CSS pixels a week that make a whole number of screen pixels: at least `css`, or (fit) at most `css`
 const weekPx = (css, fit) => { const r = window.devicePixelRatio || 1, n = fit ? Math.floor(css * r) : Math.round(css * r); return Math.max(1, n) / r; };
 function teamView() { try { return localStorage.getItem('worpt_team_view') || 'columns'; } catch (e) { return 'columns'; } }
@@ -991,11 +994,11 @@ function viewPlan() {
   // the names, at 45 degrees, get the height their longest one needs
   const whoH = cols ? Math.ceil((Math.max(...P.members.map(m => textWidth(shortName(m), '600 11px', '--mono'))) + 11) * Math.SQRT1_2) + 4 : 0;
   const toggle = P.members.length ? '<div class="row" role="group" aria-label="Where team members are shown"><span class="muted" style="font-size:11px;margin-right:2px">Team shown</span>' +
-    '<button type="button" class="btn' + (cols ? ' on' : '') + '" data-teamview="columns">in columns</button><button type="button" class="btn' + (cols ? '' : ' on') + '" data-teamview="bars">on the bars</button>' + (cols ? info(HELP.fill) : '') + '</div>' : '';
+    '<button type="button" title="Show each person as a column of weeks boxes, to type weeks straight into the grid." class="btn' + (cols ? ' on' : '') + '" data-teamview="columns">in columns</button><button type="button" title="Show who works on each task, with their weeks, written on its bar; the grid gets narrower." class="btn' + (cols ? '' : ' on') + '" data-teamview="bars">on the bars</button>' + (cols ? info(HELP.fill) : '') + '</div>' : '';
   const zoomer = '<div class="row" role="group" aria-label="Calendar zoom"><h2 class="h2">Work plan</h2><span class="muted" style="font-size:11px">Zoom</span>' +
-    '<button type="button" class="btn" data-zoom="-1" aria-label="Zoom out"' + (zoom === 0 ? ' disabled' : '') + '>−</button>' +
+    '<button type="button" title="Zoom out on the calendar." class="btn" data-zoom="-1" aria-label="Zoom out"' + (zoom === 0 ? ' disabled' : '') + '>−</button>' +
     '<button type="button" class="btn' + (zoomed ? '' : ' on') + '" data-zoom="fit" title="Fit the calendar to the window">Fit</button>' +
-    '<button type="button" class="btn" data-zoom="1" aria-label="Zoom in"' + (zoom === ZOOMS.length - 1 ? ' disabled' : '') + '>+</button>' +
+    '<button type="button" title="Zoom in on the calendar." class="btn" data-zoom="1" aria-label="Zoom in"' + (zoom === ZOOMS.length - 1 ? ' disabled' : '') + '>+</button>' +
     '<span class="muted mono" style="font-size:10px">' + +pxw.toFixed(1) + ' px/week</span></div>';
   const iss = planIssues(nodes), tip = list => ' title="' + esc(list.join('\n')) + '"', amber = k => iss.fix.has(k) ? '' : ' warn';
   const head = '<div class="sg-head" style="' + tmpl + '"><div class="sg-ctl pin"' + pin(-2) + '>' + zoomer + toggle + '<span class="sg-h">Task categories, tasks and subtasks</span></div>' +
@@ -1004,7 +1007,7 @@ function viewPlan() {
       (cols ? '<span class="who" style="height:' + whoH + 'px"></span>' : '') + '<b>FTE</b><br>total</span>' +
     '<div class="tl" style="grid-template-columns:repeat(' + NQ + ',minmax(0,1fr))">' +
     Array.from({ length: ny }, (_, y) => '<span class="yh">Year ' + (y + 1) + '</span>').join('') +
-    Array.from({ length: NQ }, (_, q) => '<span class="qh' + (q % 4 === 0 ? ' y' : '') + '">Q' + (q % 4 + 1) + '</span>').join('') +
+    Array.from({ length: NQ }, (_, q) => '<span class="qh' + (q % 4 === 0 ? ' y' : '') + (Math.floor(q / 4) % 2 ? ' alt' : '') + '">Q' + (q % 4 + 1) + '</span>').join('') +
     iss.strips.sort((x, y) => (y.b - y.a) - (x.b - x.a))                     // longest first, so a shorter stretch is on top
       .map(x => '<span class="over' + (x.fix ? '' : ' warn') + '" style="left:' + (x.a / NW * 100) + '%;width:' + ((Math.min(x.b, NW - 1) - x.a + 1) / NW * 100) + '%"' + tip([x.t]) + '></span>').join('') + '</div></div>';
   const rows = nodes.map(n => {
@@ -1047,7 +1050,7 @@ function viewPlan() {
     '<p class="unitline"><b>Type WEEKS of effort</b> for the task\'s whole timeline into the boxes: not FTE, not hours, not percent. WorPT works out the FTE (shown in the FTE column).</p>' +
     '<div class="scroll' + (zoomed ? ' zoomed' : '') + '" id="plan-scroll" style="' + calBg(pxw) + '"><div style="min-width:' + minW + 'px">' + head +
     (rows || '<p class="muted" style="padding:14px 4px">No task categories yet. Start with a task category (a group of related tasks), then add tasks to it.</p>') + '</div></div>' +
-    '<div class="row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)"><button type="button" class="btn" data-act="addCategory">+ Task category</button>' +
+    '<div class="row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)"><button type="button" title="Add a task category: a group of related tasks (lettered A, B, C…)." class="btn" data-act="addCategory">+ Task category</button>' +
     '<span class="hint" style="margin:0;flex:1;min-width:260px">Drag across a task\'s row to draw its bar, week by week; drag a bar\'s ends (the cursor becomes ↔) to lengthen or shorten it, or its middle to move it; click a bar and press Delete to remove it. A click beside a bar changes nothing; drawing a new bar beside one asks before replacing it. ' +
     'Undo (' + KEYS.undo + ') takes back your last change, one at a time; Redo (' + KEYS.redo + ') puts it back. ' +
     'Once the proposal is submitted, a full editor can freeze the work plan (❄ Freeze, beside the tabs), so nothing in it changes by accident. ' +
@@ -1107,11 +1110,11 @@ function viewItem(n, nodes) {
   const group = (label, list) => list.length ? '<optgroup label="' + label + '">' + list.map(x => '<option value="' + x.item.id + '">' + esc(labelOf(x.item.id) + ' ' + x.item.title) + '</option>').join('') + '</optgroup>' : '';
   // the header: label and moving on the left (they wrap if they must); Delete and Close always in the top right corner
   let html = '<div class="dhead"><span class="row"><span class="badge">' + esc(labelOf(it.id)) + '</span><span class="level">' + LEVEL[d] + '</span>' +
-    '<button type="button" class="btn icon" data-move="-1" aria-label="Move up"' + (idx > 0 ? '' : ' disabled') + '>↑</button>' +
-    '<button type="button" class="btn icon" data-move="1" aria-label="Move down"' + (idx < siblings.length - 1 ? '' : ' disabled') + '>↓</button>' +
+    '<button type="button" title="Move this item up among its neighbors." class="btn icon" data-move="-1" aria-label="Move up"' + (idx > 0 ? '' : ' disabled') + '>↑</button>' +
+    '<button type="button" title="Move this item down among its neighbors." class="btn icon" data-move="1" aria-label="Move down"' + (idx < siblings.length - 1 ? '' : ' disabled') + '>↓</button>' +
     (underTask.length + inCategory.length ? '<select data-act="moveUnder" aria-label="Move it somewhere else"><option value="">Move to…</option>' +
       group(d === 2 ? 'Move under task' : 'Make it a subtask of', underTask) + group(d === 2 ? 'Make it a task in' : 'Move to task category', inCategory) + '</select>' : '') +
-    '</span><span class="row" style="flex-wrap:nowrap"><button type="button" class="btn danger" data-act="deleteItem">Delete…</button>' +
+    '</span><span class="row" style="flex-wrap:nowrap"><button type="button" title="Delete this item and everything under it (asks first; Undo takes it back)." class="btn danger" data-act="deleteItem">Delete…</button>' +
     '<button type="button" class="btn primary closer" data-act="closeDetails" aria-label="Save and close these details" title="Saves what you typed and closes the panel (or press Return or Esc).">Save / Close ✕</button></span></div>' +
     '<div class="row" style="gap:10px;align-items:flex-start;flex-wrap:wrap"><label class="f" style="flex:2 1 300px">Title<input data-save="item:' + it.id + ':title" data-version="' + it.version + '" value="' + esc(it.title) + '" placeholder="' + esc(titleHint(it)) + '" maxlength="500"></label>' +
     '<label class="f" style="flex:1 1 200px"><span>Short title <span class="muted">(optional)</span>' + info(HELP.short) + '</span><input data-save="item:' + it.id + ':short_title" data-version="' + it.version + '" value="' + esc(it.short_title || '') + '" maxlength="200" placeholder="' + esc(it.title || '') + '" aria-description="' + esc(HELP.short) + '"></label></div>' +
@@ -1119,11 +1122,11 @@ function viewItem(n, nodes) {
       'placeholder="' + (paperTag(it.id) ? 'What this paper will present: printed after its title in the list of planned papers (LaTeX allowed)'
         : 'What this ' + LEVEL[d].toLowerCase() + ' stands for and involves: a reminder of what to describe in the proposal') + '" aria-description="' + esc(HELP.description) + '">' + esc(it.description || '') + '</textarea></label>';
   if (d === 0) return html + '<p class="muted" style="margin:0;line-height:1.5">A task category groups related tasks. It has no timeline or people of its own; its line on the calendar and its numbers come from its tasks (' + (+itemWeeks(it.id).toFixed(1)) + ' weeks in all).</p>' +
-    '<div><button type="button" class="btn" data-act="addTask">+ Task in this category</button></div>';
+    '<div><button type="button" title="Add a task under this category." class="btn" data-act="addTask">+ Task in this category</button></div>';
   if (!leaf) {
     const c = P.computed.items[it.id] || {};
     return html + '<p class="muted" style="margin:0;line-height:1.5">This task has subtasks, so its timeline (' + esc(span(c.start, c.end)) + ') and its effort (' + (+itemWeeks(it.id).toFixed(1)) + ' weeks) come from them. Change them on its subtasks.</p>' +
-      '<div><button type="button" class="btn" data-act="addSub">+ Subtask</button></div>';
+      '<div><button type="button" title="Add a subtask under this task; its weeks then go in the subtasks." class="btn" data-act="addSub">+ Subtask</button></div>';
   }
   const ysel = (field, v) => '<select data-save="item:' + it.id + ':' + field + '" data-version="' + it.version + '" data-type="int" aria-label="' + field.replace('_', ' ') + '"><option value="">—</option>' +
     Array.from({ length: Math.max(ny, v || 0) }, (_, k) => '<option value="' + (k + 1) + '"' + (v === k + 1 ? ' selected' : '') + '>Year ' + (k + 1) + '</option>').join('') + '</select>';
@@ -1132,7 +1135,7 @@ function viewItem(n, nodes) {
   // the timeline on one line, with + Subtask (a task) at its end
   html += '<div class="row timeline"><span class="muted">Timeline' + info(HELP.timeline) + '</span><span class="muted">from</span>' + ysel('start_year', it.start_year) + wbox('start_week', it.start_week) +
     '<span class="muted">to</span>' + ysel('end_year', it.end_year) + wbox('end_week', it.end_week) +
-    (d === 1 ? '<button type="button" class="btn" data-act="addSub" style="margin-left:auto">+ Subtask</button>' : '') + '</div>';
+    (d === 1 ? '<button type="button" title="Add a subtask under this task; its weeks then go in the subtasks." class="btn" data-act="addSub" style="margin-left:auto">+ Subtask</button>' : '') + '</div>';
   const work = P.assignments.filter(a => a.item_id === it.id).sort((a, b) => a.position - b.position || a.id - b.id);
   const named = new Set(work.filter(a => !a.is_team).map(a => a.member_id));
   const unnamed = P.members.filter(m => !named.has(m.id));
@@ -1146,7 +1149,7 @@ function viewItem(n, nodes) {
       '<span class="fte" id="fte-' + a.id + '">' + (a.fill && !+a.weeks ? 'not filled yet' : (a.fill ? '→ <span class="fillnum">' + wk(a.weeks) + '</span> ' : '') + '= ' + f2(fteStep((+a.weeks || 0) / (P.proposal.weeks_per_fte || 52))) + ' FTE') + '</span></span>' +
       (coll ? '<span class="muted" style="font-size:11px">all unfunded (collaborator)</span>' :
         '<input type="text" inputmode="decimal" data-num="dec" aria-label="Unfunded weeks for ' + esc(name) + '" value="' + esc(a.unfunded) + '" data-save="assignment:' + a.id + ':unfunded" data-version="' + a.version + '">') +
-      '<button type="button" class="btn icon" data-unassign="' + a.id + '" aria-label="Remove ' + esc(name) + ' from this item">✕</button></div>';
+      '<button type="button" title="Take this person off this task; their weeks on it are removed." class="btn icon" data-unassign="' + a.id + '" aria-label="Remove ' + esc(name) + ' from this item">✕</button></div>';
   }).join('');
   const addable = P.members.filter(m => !named.has(m.id)).map(m => '<option value="m' + m.id + '">' + esc(personName(m) + ' (' + idRole(m) + ')') + '</option>').join('') +
     (work.some(a => a.is_team) ? '' : '<option value="team">Everyone not named (team)</option>');
@@ -1227,7 +1230,7 @@ function viewTeam() {
   const rows = P.members.map(m => {
     const v = ' data-version="' + m.version + '"' + dis;
     return '<tr><td><b>' + esc(personName(m)) + '</b><div class="sub">' + esc(m.institution || 'no institution') + ' · ' + (m.us ? 'US' : 'non-US') + '</div>' +
-      '<button type="button" class="btn" style="margin-top:6px" data-editperson="' + m.person_id + '">Profile…</button></td>' +
+      '<button type="button" title="Edit this person\'s profile (name, email, institution), shared by every work plan they are on." class="btn" style="margin-top:6px" data-editperson="' + m.person_id + '">Profile…</button></td>' +
       '<td>' + (m.us ? rolePicker('member:' + m.id, m.role, v) : '<select aria-label="Role" disabled><option>Collaborator</option></select><div class="sub">non-US institution</div>') +
       '<div class="sub" style="margin-top:4px">shown as <b style="color:var(--text)">' + esc(m.short_id) + '</b></div></td>' +
       '<td><input type="text" size="5" data-save="member:' + m.id + ':tag" value="' + esc(m.tag || '') + '" placeholder="e.g. FM" aria-label="Tag"' +
@@ -1235,9 +1238,9 @@ function viewTeam() {
       '<td><input type="checkbox" data-save="member:' + m.id + ':is_lead" aria-label="Full editor"' + (m.is_lead ? ' checked' : '') + v + '></td>' +
       '<td><input type="text" inputmode="decimal" data-num="dec" data-save="member:' + m.id + ':fte_accuracy" value="' + esc(m.fte_accuracy == null ? '' : m.fte_accuracy) + '" placeholder="0.05" aria-label="FTE accuracy"' + v + '></td>' +
       '<td style="min-width:420px">' + summaryStart(m) + '<div class="tsum"><textarea data-save="member:' + m.id + ':bio_summary" aria-label="Team summary for ' + esc(personName(m)) + '"' + v + ' style="min-height:96px">' + esc(m.bio_summary) + '</textarea>' +
-      '<div class="roles"><div class="rbox">' + planSummary(m) + '</div>' + (can ? '<button type="button" class="btn" data-draft="' + m.id + '">Draft summary</button>' : '') + '</div></div></td>' +
+      '<div class="roles"><div class="rbox">' + planSummary(m) + '</div>' + (can ? '<button type="button" title="Write a first draft of this person\'s team summary from their part in the plan; edit it freely after. Asks before replacing text already there." class="btn" data-draft="' + m.id + '">Draft summary</button>' : '') + '</div></div></td>' +
       (hst ? '<td style="min-width:160px"><textarea data-save="member:' + m.id + ':task_summary" aria-label="HST role text"' + v + '>' + esc(m.task_summary) + '</textarea></td>' : '') +
-      '<td>' + (can ? '<button type="button" class="btn danger" data-removemember="' + m.id + '">Remove…</button>' : '') + '</td></tr>';
+      '<td>' + (can ? '<button type="button" title="Take this person off the team (asks first). Their profile stays." class="btn danger" data-removemember="' + m.id + '">Remove…</button>' : '') + '</td></tr>';
   }).join('');
   const onTeam = new Set(P.members.map(m => m.person_id));
   const options = S.people.filter(p => !onTeam.has(p.id)).map(p => '<option value="' + p.id + '"' + (S.amPick === p.id ? ' selected' : '') + '>' + esc(personName(p)) + (p.email ? ' (' + esc(p.email) + ')' : '') + '</option>').join('');
@@ -1246,7 +1249,7 @@ function viewTeam() {
     '<label class="f" style="flex:1;min-width:220px">Person<select id="am-person"><option value="">Choose…</option>' + options + '</select></label>' +
     '<label class="f">Role' + rolePicker('am', '', '', true) + '</label>' +
     '<label class="row" style="gap:6px;align-self:flex-end;padding-bottom:8px"><input type="checkbox" id="am-lead"> full editor</label>' +
-    '<button type="button" class="btn primary" style="align-self:flex-end" data-act="addMember">Add</button>' +
+    '<button type="button" title="Add the chosen person to the team in the chosen role." class="btn primary" style="align-self:flex-end" data-act="addMember">Add</button>' +
     '<button type="button" class="btn" style="align-self:flex-end" data-act="newPerson" title="Not in the Person list? Make their profile here first (name, email, institution). They then appear in the Person list, ready to add to the team.">New person…</button></div>' +
     '<p class="hint">WorPT numbers co-Is, postdocs, grad and undergrad students, and collaborators by itself (co-I 1, co-I 2…), in order of last name, as in the tables, and closes the gap when someone leaves. The PI, Sci-PI and Admin-PI are one person each. People at non-US institutions are always collaborators. Each person is shown by their role, never their name, so the plan and tables can stay anonymous.</p></fieldset>' : '';
   return '<div class="card"><h2 class="h2">Team</h2>' + (can ? '' : '<p class="hint" style="margin:0 0 8px">Only this work plan\'s full editors (and admins) change the team; you can see it here.</p>') +
@@ -1327,16 +1330,16 @@ function viewBudget() {
     '<td class="num">' + t.int_trips + ' × ' + money(t.int_per_trip) + '</td><td class="num">' + money(t.int_total) + '</td><td class="num"><b>' + money(t.dom_total + t.int_total) + '</b></td></tr>').join('');
   const lines = P.nonlabor.map(r => '<tr><td><input data-save="nonlabor:' + r.id + ':item" data-version="' + r.version + '" value="' + esc(r.item) + '" style="width:100%;min-width:180px" aria-label="Budget item"></td>' +
     years.map(y => '<td><input type="text" inputmode="decimal" data-num="money" data-nl="' + r.id + ':' + y + '" data-key="nl:' + r.id + ':' + y + '" value="' + esc((r.amounts || [])[y] || 0) + '" style="width:90px" aria-label="' + esc(r.item) + ' year ' + (y + 1) + '"></td>').join('') +
-    '<td class="num">' + money((r.amounts || []).slice(0, ny).reduce((a, b) => a + (+b || 0), 0)) + '</td><td><button type="button" class="btn icon" data-delnl="' + r.id + '" aria-label="Delete this line">✕</button></td></tr>').join('');
+    '<td class="num">' + money((r.amounts || []).slice(0, ny).reduce((a, b) => a + (+b || 0), 0)) + '</td><td><button type="button" title="Delete this budget line." class="btn icon" data-delnl="' + r.id + '" aria-label="Delete this line">✕</button></td></tr>').join('');
   return '<div class="stack">' +
-    '<div class="card"><h2 class="h2">Trips per person</h2><div class="scroll"><table class="t"><thead><tr><th>Person</th>' + years.map(y => '<th colspan="2">Year ' + (y + 1) + '</th>').join('') + '</tr>' +
-    '<tr><th></th>' + years.map(() => '<th>Dom.</th><th>Intl.</th>').join('') + '</tr></thead><tbody>' + (trips || '<tr><td class="muted">No team members yet.</td></tr>') + '</tbody></table></div></div>' +
+    '<div class="card"><h2 class="h2">Trips per person</h2><p class="unitline"><b>Type the NUMBER OF TRIPS</b> each person takes each year: not dollars, not days. WorPT works out the cost from the cost assumptions below.</p><div class="scroll"><table class="t"><thead><tr><th>Person</th>' + years.map(y => '<th colspan="2">Year ' + (y + 1) + '</th>').join('') + '</tr>' +
+    '<tr><th></th>' + years.map(() => '<th title="Domestic: trips within the US">Dom. trips</th><th title="International: trips outside the US">Intl. trips</th>').join('') + '</tr></thead><tbody>' + (trips || '<tr><td class="muted">No team members yet.</td></tr>') + '</tbody></table></div></div>' +
     '<div class="cols"><div class="card" style="flex:1 1 420px"><h2 class="h2">Cost assumptions</h2><div class="scroll"><table class="t"><thead><tr><th></th><th>Domestic $</th><th>International $</th><th>Yearly increase</th></tr></thead><tbody>' + assumptions + '</tbody></table></div></div>' +
     '<div class="card" style="flex:1 1 420px"><h2 class="h2">Travel costs</h2><div class="scroll"><table class="t"><thead><tr><th></th><th>Domestic trips</th><th>Domestic</th><th>International trips</th><th>International</th><th>Year</th></tr></thead><tbody>' + sum + '</tbody></table></div>' +
     '<p class="hint">Rounded to the dollar here; the tables round to the nearest $5.</p></div></div>' +
     '<div class="card"><h2 class="h2">Non-labor budget</h2><div class="scroll"><table class="t"><thead><tr><th>Item (LaTeX allowed, e.g. Materials \\&amp; Supplies)</th>' + years.map(y => '<th>Year ' + (y + 1) + ' $</th>').join('') + '<th>Total</th><th></th></tr></thead><tbody>' +
     (lines || '<tr><td class="muted" colspan="' + (ny + 3) + '">No lines yet.</td></tr>') + '</tbody></table></div>' +
-    '<div class="row" style="margin-top:10px"><button type="button" class="btn" data-act="addNonlabor">+ Line</button><span class="hint" style="margin:0">Travel is added to the table by itself; lines with no amounts are left out.</span></div></div></div>';
+    '<div class="row" style="margin-top:10px"><button type="button" title="Add a non-labor budget line (e.g. Publications), with an amount per year." class="btn" data-act="addNonlabor">+ Line</button><span class="hint" style="margin:0">Travel is added to the table by itself; lines with no amounts are left out.</span></div></div></div>';
 }
 
 // ── tables ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1351,7 +1354,7 @@ function viewTables() {
   }).join('');
   const out = S.tableOut, here = T.find(t => t.name === S.table);
   const right = !S.table ? '<p class="muted">Choose a table to see it and its LaTeX.</p>' : !out ? '<p class="muted">Making the table and its preview…</p>' :
-    '<div class="row" style="margin-bottom:8px"><b>' + esc(TABLE_NAMES[S.table][0]) + '</b><span class="sub">' + esc(S.table) + (S.table === 'worpt' ? '.sty' : '.tex') + '</span><button type="button" class="btn primary" style="margin-left:auto" data-act="copyTable">Copy LaTeX</button></div>' +
+    '<div class="row" style="margin-bottom:8px"><b>' + esc(TABLE_NAMES[S.table][0]) + '</b><span class="sub">' + esc(S.table) + (S.table === 'worpt' ? '.sty' : '.tex') + '</span><button type="button" title="Copy this table\'s LaTeX to paste by hand. gooTeX fetches the tables by itself." class="btn primary" style="margin-left:auto" data-act="copyTable">Copy LaTeX</button></div>' +
     (here && S.texts ? viewText(here, 'description') + (here.caption != null ? viewText(here, 'caption') : '') : '') +
     (out.checks && out.checks.length ? '<ul class="checks" style="margin-bottom:8px">' + out.checks.map(k => '<li><span class="where ' + esc(k.level) + '">' + esc(k.item) + '</span><span>' + esc(k.message) + '</span></li>').join('') + '</ul>' : '') +
     viewPreview(out) + '<pre class="latex" id="latex">' + esc(out.latex) + '</pre>';
@@ -1450,12 +1453,12 @@ function viewSnapshots() {
   const can = S.P.you.can_manage_team;
   const rows = S.snaps.map(s => '<tr><td class="mono" style="white-space:nowrap">' + esc(when(s.at)) + '</td><td>' + esc(s.name) + '</td>' +
     '<td class="muted">' + esc(SNAP_KIND[s.kind] || s.kind) + '</td><td class="muted">' + esc(s.user) + '</td><td style="white-space:nowrap">' +
-    (can ? '<button type="button" class="btn" data-restore="' + s.id + '">Restore…</button> <button type="button" class="btn icon" data-delsnap="' + s.id + '" aria-label="Delete this snapshot">✕</button>' : '') +
+    (can ? '<button type="button" title="Put the whole plan back as it was in this snapshot (asks first; WorPT saves a snapshot of now before restoring)." class="btn" data-restore="' + s.id + '">Restore…</button> <button type="button" title="Delete this snapshot." class="btn icon" data-delsnap="' + s.id + '" aria-label="Delete this snapshot">✕</button>' : '') +
     '</td></tr>').join('');
   return '<div class="card stack"><h2 class="h2" style="margin:0">Snapshots</h2>' +
     '<p class="hint" style="margin:0">WorPT saves a snapshot of the whole work plan (plan, team, budget and settings) at the first change of each day, and just before anything drastic: deleting a task category or a task with subtasks, taking someone off the team, changing the number of years, or restoring. Automatic snapshots are kept for 60 days; the ones you name, until deleted. Profiles are shared between work plans and are not part of a snapshot.</p>' +
     '<div class="row"><input id="snap-name" placeholder="e.g. before the co-I review" style="flex:1;min-width:220px;max-width:420px" aria-label="Name for the snapshot">' +
-    '<button type="button" class="btn primary" data-act="saveSnapshot">Save a snapshot now</button></div>' +
+    '<button type="button" title="Save a named copy of the whole plan as it is now." class="btn primary" data-act="saveSnapshot">Save a snapshot now</button></div>' +
     (rows ? '<div class="scroll"><table class="t"><thead><tr><th>When</th><th>Snapshot</th><th>Kind</th><th>By</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
           : '<p class="muted" style="margin:0">No snapshots yet. The first one is saved automatically at the first change of the day.</p>') +
     (can ? '' : '<p class="hint" style="margin:0">Only this work plan\'s full editors (and admins) can restore or delete snapshots.</p>') + '</div>';
@@ -1472,10 +1475,10 @@ function viewSettings() {
     '<option value="up"' + (p.rounding === 'up' ? ' selected' : '') + '>up</option></select></label></div>' +
     '<p class="hint">Created ' + esc(when(p.created_at)) + ' by ' + esc(p.created_by) + '.</p>' +
     '<div class="row" style="align-items:center"><span>Work plan ID</span><code id="wp-id" style="font-family:var(--mono);padding:4px 8px;border:1px solid var(--border2);border-radius:5px">' + esc(p.id) + '</code>' +
-    '<button type="button" class="btn" data-act="copyId">Copy</button></div>' +
+    '<button type="button" title="Copy the work plan\'s ID, to paste into gooTeX." class="btn" data-act="copyId">Copy</button></div>' +
     '<p class="hint" style="margin-top:0">gooTeX uses this ID to bring this work plan\'s tables into a document.</p></div>' +
     (can ? '<div class="card stack" style="flex:1 1 300px;border-color:#e8b4b4"><h2 class="h2">Delete this work plan</h2><p style="margin:0;line-height:1.5">Deletes the whole work plan for everyone (WorPT keeps a copy in its records). Type the title exactly to confirm.</p>' +
-      '<input id="del-title" aria-label="Type the title to confirm" placeholder="' + esc(p.title) + '"><div><button type="button" class="btn danger" data-act="deleteProposal">Delete work plan</button></div></div>' : '') + '</div>';
+      '<input id="del-title" aria-label="Type the title to confirm" placeholder="' + esc(p.title) + '"><div><button type="button" title="Delete this work plan for everyone. You type its title to confirm." class="btn danger" data-act="deleteProposal">Delete work plan</button></div></div>' : '') + '</div>';
 }
 
 // ── actions ──────────────────────────────────────────────────────────────────────────────────────────────────
