@@ -197,8 +197,8 @@ def test_more_effort_than_the_timeline_has_weeks_warns():
     """10 weeks of effort on a 2-week timeline: more than full time on that item (for "team" too, per person)."""
     r = one_task([Member('a'), Member('b')], [Assignment('a', 10, lead=True), Assignment('team', 3)], start=(1, 15), end=(1, 16))
     msgs = [(c.level, c.item, c.message) for c in r['checks']]
-    assert ('warn', 'A1', 'a has 10 weeks of effort on a 2-week timeline, more than full time') in msgs
-    assert ('warn', 'A1', 'b has 3 weeks of effort on a 2-week timeline, more than full time') in msgs
+    assert ('fix', 'A1', 'a has 10 weeks of effort on a 2-week timeline, more than full time') in msgs
+    assert ('fix', 'A1', 'b has 3 weeks of effort on a 2-week timeline, more than full time') in msgs
     assert {c.person for c in r['checks'] if c.item == 'A1'} == {'a', 'b'}
     r = one_task([Member('a')], [Assignment('a', 2, lead=True)], start=(1, 15), end=(1, 16))
     assert r['checks'] == []                                           # exactly full time is fine

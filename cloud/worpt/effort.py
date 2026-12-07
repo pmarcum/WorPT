@@ -156,7 +156,7 @@ def compute(members, goals, n_years, weeks_per_fte=52, rounding='nearest'):
     # More weeks of effort on an item than its timeline has weeks: more than full time on it.
     length = np.where((qs >= 0) & (qe >= qs), qe - qs + 1, 0)
     for li, pi in zip(*np.nonzero((W.T > length[:, None]) & (length[:, None] > 0))):
-        checks.append(Check('warn', leaves[li][0], f'{ids[pi]} has {W[pi, li]:g} weeks of effort on a {length[li]}-week timeline, more than full time', ids[pi]))
+        checks.append(Check('fix', leaves[li][0], f'{ids[pi]} has {W[pi, li]:g} weeks of effort on a {length[li]}-week timeline, more than full time', ids[pi]))
 
     # Person FTE per year: funded and unfunded each rounded on its own; total = funded + unfunded.
     raw_u = U @ frac / weeks_per_fte
