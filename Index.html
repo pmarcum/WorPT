@@ -67,6 +67,8 @@ input:disabled,select:disabled,textarea:disabled{opacity:.6}
 .tabs .undo .btn.freeze.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .tabs .undo .btn.freeze.on:disabled{opacity:1}
 .steps{position:relative}
+#week-guide{position:fixed;width:0;border-left:1px dashed rgba(15,118,110,.7);pointer-events:none;z-index:30}
+#week-guide span{position:absolute;top:2px;left:4px;font-family:var(--mono);font-size:10px;background:var(--accent);color:#fff;padding:1px 5px;border-radius:3px;white-space:nowrap}
 .unitline{margin:0 0 10px;padding:7px 10px;border-left:3px solid var(--accent);background:rgba(15,118,110,.06);font-size:13px}
 .tabs .undo .btn.nextstep{border-color:var(--accent);color:var(--accent);font-weight:600}
 .tabs .undo .btn.nextstep.alldone{border-color:var(--accent3);color:var(--accent3)}
@@ -798,6 +800,22 @@ document.addEventListener('mouseover', e => {
   const c = e.target.closest && e.target.closest('#plan-scroll [data-col]');
   const f = focusedCol(); lightCol(f != null ? f : c ? c.dataset.col : null);   // while typing, the box's column wins
 });
+
+// a thin line down the calendar under the mouse, with its week (Y2 W14), to see where a bar starts or ends
+function weekGuide(e) {
+  let g = document.getElementById('week-guide');
+  const tl = S.P && e.target.closest && e.target.closest('#plan-scroll .tl'), sc = $('#plan-scroll');
+  if (!tl || !sc) { if (g) g.hidden = true; return; }
+  if (!g) { g = document.createElement('div'); g.id = 'week-guide'; g.innerHTML = '<span></span>'; document.body.appendChild(g); }
+  const NW = S.P.proposal.n_years * WEEKS, r = tl.getBoundingClientRect(), box = sc.getBoundingClientRect();
+  const w = Math.max(0, Math.min(NW - 1, Math.floor((e.clientX - r.left) / r.width * NW)));
+  const x = r.left + (w + .5) * r.width / NW;
+  if (x < box.left || x > box.right) { g.hidden = true; return; }
+  g.hidden = false; g.style.left = x + 'px'; g.style.top = box.top + 'px'; g.style.height = box.height + 'px';
+  g.firstChild.textContent = ywText(w);
+}
+document.addEventListener('mousemove', weekGuide);
+document.addEventListener('scroll', () => { const g = document.getElementById('week-guide'); if (g) g.hidden = true; }, true);
 
 // ── Next step: where the work plan stands, worked out from the plan itself (nothing to tick by hand, except that the
 // tables were reviewed); it only reports, and never stops anything being done out of order ─────────────────────────
