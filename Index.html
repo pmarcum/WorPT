@@ -209,7 +209,8 @@ pre.latex{background:var(--bg);border:1px solid var(--border);border-radius:6px;
 .tlist button{display:block;width:100%;text-align:left;padding:8px 10px;min-height:34px;border-radius:5px;border:1px solid transparent;background:transparent;cursor:pointer}
 .tlist button[aria-current=true]{background:rgba(126,184,247,.10);border-color:#2a3a50}
 .tlist .sub{display:block}
-.tlist .grp{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:12px 0 4px 10px}
+.tlist .grp{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:16px 0 6px;padding:10px 10px 0;border-top:1px solid var(--border2)}
+.tlist .grp:first-child{border-top:0;margin-top:4px;padding-top:0}
 .tlist .desc{display:block;color:var(--muted);font-size:11px;line-height:1.35;margin-top:2px;white-space:normal}
 .ttext{border:1px solid var(--border);border-radius:6px;padding:8px 10px;margin:0 0 10px}
 .ttext .lab{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
@@ -256,6 +257,14 @@ const S = {
   texts: null, textEdit: null, textsFailed: false,   // the tables' descriptions and caption placeholders; which one an admin is editing; asking for them failed
 };
 const TABS = [['plan', 'Plan'], ['team', 'Team'], ['budget', 'Travel & budget'], ['tables', 'Tables'], ['snapshots', 'Snapshots'], ['settings', 'Settings']];
+const TAB_TIPS = {                                   // shown when the mouse rests on a tab
+  plan: 'The schedule: build task categories, tasks and subtasks, set their timelines, and enter each person\'s weeks.',
+  team: 'Define who is on this work plan: roles, profiles and tags, each person\'s FTE per year, funded FTE targets, and other funded months.',
+  budget: 'Describe the number of trips per person per year, and the travel costs assumed for them.',
+  tables: 'The LaTeX tables WorPT makes from this plan, with a preview of each and its LaTeX to copy. gooTeX fetches them on every compile.',
+  snapshots: 'Copies of the whole plan as save-points, to go back to after a big mistake: saved automatically (each day, and before big changes; kept 60 days) or named by you.',
+  settings: 'Parameters that define the work plan, including title, program, years and FTE rounding; its ID for gooTeX; and deleting it.',
+};
 const TABLE_NAMES = {
   isANONschedule: ['Schedule', 'anonymous'], NOTANONtasks: ['Task list', 'named'], NOTANONfte: ['FTE by person', 'named'],
   NOTANONteamSummaries: ['Team summaries', 'named'], isANONteamSummaries: ['Team summaries', 'anonymous'],
@@ -736,7 +745,7 @@ function viewProposal() {
   const body = { plan: viewPlan, team: viewTeam, budget: viewBudget, tables: viewTables, snapshots: viewSnapshots, settings: viewSettings }[S.tab]();
   return '<div class="ptitle"><h1>' + esc(p.title) + '</h1><span class="meta">' + esc(p.program || 'no program set') + ' · ' + p.n_years + ' year' + (p.n_years === 1 ? '' : 's') +
     ' · full editors: ' + esc(leads || '—') + (P.you.member_id ? '' : ' · viewing as admin') + '</span></div>' +
-    '<nav class="tabs" aria-label="Work plan sections">' + TABS.map(t => '<button type="button" data-tab="' + t[0] + '" aria-current="' + (S.tab === t[0] ? 'page' : 'false') + '">' + esc(t[1]) + '</button>').join('') +
+    '<nav class="tabs" aria-label="Work plan sections">' + TABS.map(t => '<button type="button" data-tab="' + t[0] + '" title="' + esc(TAB_TIPS[t[0]]) + '" aria-current="' + (S.tab === t[0] ? 'page' : 'false') + '">' + esc(t[1]) + '</button>').join('') +
     '<span class="undo">' + freezeToggle() + undoButtons() + '</span></nav>' + frozenNote() + body;
 }
 
