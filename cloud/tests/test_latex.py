@@ -645,7 +645,8 @@ def big_plan(people=40, lines=0):
 
 
 @pytest.mark.parametrize('name, plan', [('isANONtasks', lambda: tall_plan(9, 12)), ('isANONfte', lambda: big_plan(40)), ('NOTANONfte', lambda: big_plan(40)),
-                                        ('NOTANONhst', lambda: big_plan(30)), ('isANONnonlabor', lambda: big_plan(3, lines=60))])
+                                        ('NOTANONhst', lambda: big_plan(30)), ('isANONnonlabor', lambda: big_plan(3, lines=60)),
+                                        ('isANONtravel', lambda: big_plan(150))])
 @pytest.mark.parametrize('cls', ['article', '{aastex702}', '[twocolumn]{aastex702}', 'revtex4-2'])
 def test_every_table_runs_over_pages_when_it_is_too_tall(name, plan, cls, tmp_path):
     """Like the schedule, task list and work-effort tables: one float when it fits, else set where it is written over as
@@ -667,8 +668,8 @@ def test_every_table_runs_over_pages_when_it_is_too_tall(name, plan, cls, tmp_pa
 
 @pytest.mark.parametrize('cls', ['article', '{aastex702}', '[twocolumn]{aastex702}', 'revtex4-2'])
 def test_the_travel_table_can_be_set_where_it_is_written(cls, tmp_path):
-    """The travel table has two rows a year, so it is never too tall for a page by itself; with \\TravelAcrossPages set to
-    always it is set where it is written, as a table across pages is, its caption (the trips per person) under it."""
+    """With \\TravelAcrossPages set to always, the travel table is set where it is written, as a table across pages is:
+    the costs, the trips per team member in two lists side by side, and the caption under them."""
     if not works(cls): pytest.skip(f'{cls} does not work on this machine, even without WorPT')
     if not shutil.which('pdftotext'): pytest.skip('pdftotext is not installed')
     shutil.copy(TEMPLATE_DIR / 'worpt.sty', tmp_path)
@@ -679,5 +680,6 @@ def test_the_travel_table_can_be_set_where_it_is_written(cls, tmp_path):
                                       'Before the table, see Table~\\ref{tab:isANONtravel}.\n\n' + block + '\nAfter the table.\n\\end{document}\n')
     log, text = compile_doc(tmp_path)
     assert not [l for l in log.splitlines() if l.startswith('!')] and 'Overfull \\hbox' not in log and '??' not in text, cls
-    assert 'Person11' in text.replace('\n', ' ') or 'co-I' in text, cls
+    flat = ' '.join(text.split())
+    assert 'Trips per Team Member' in flat and 'co-I 1' in flat and 'co-I(1)' not in flat, cls
     assert not outside_block(tmp_path, tmp_path / 'doc.pdf'), cls

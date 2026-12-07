@@ -40,6 +40,10 @@
 \def\PerTripLabelFontstyle#1{\textbf{#1}} % Bold-face column labels for "per trip" section
 \def\YearTripsDestLabelFontstyle#1{\textbf{#1}}% Bold-face "Year", "#Trips", "Dest." labels
 \def\YearFontstyle#1{\textbf{#1}}         % Bold-face "Yr1", "YR2", etc labels
+\def\TripsBannerText{Trips per Team Member (summed over the \grantYears-year grant)}% the banner over the trips per person
+\def\TripsRoleFormat#1{\textbf{#1}}       % a role in the trips per person ("co-I 1")
+\def\TripsLabelFormat#1{\YearTripsDestLabelFontstyle{\color{\YearTripsDestLabelFontColor}{#1}}}% "Role", "Dom.", "Int'l" over them
+\def\TripsSideLineColor{gray!50}          % the line between the side-by-side lists
 
 %---- definitions used by the script in the caption and should not be altered by user
 \def\daysPerDomesticTrip{[INSERTNDAYSDOMESTICTRIP]}
@@ -109,10 +113,14 @@
 \YearTripsDestLabelFontstyle{} & \YearTripsDestLabelFontstyle{} & \YearTripsDestLabelFontstyle{} & {\PerTripLabelFontstyle{}} & {\PerTripLabelFontstyle{\color{\PerTripLabelFontColor}{diem}}} & {\PerTripLabelFontstyle{\color{\PerTripLabelFontColor}{Fee}}} & {\PerTripLabelFontstyle{ \color{\PerTripLabelFontColor}{Transp.}}} & {\PerTripLabelFontstyle{\color{\PerTripLabelFontColor}{trip}}} & \\
 %---- lines at bottom of column labels
 \hline \hline}
-%---- table data inserted below (the last year's line closes the table: \WorPTlastLine)
+%---- table data inserted below
 \def\[INSERTFILENAME]Rows{%
 [INSERTLISTOFYEARS]}
-\def\[INSERTFILENAME]Foot{}
+%--- the trips per team member under the costs (in two side-by-side lists, three for a large team), then the closing line
+\def\[INSERTFILENAME]Foot{%
+\multicolumn{9}{|c|}{\cellcolor{\BannerColor}\color{\BannerFontColor}\BannerFontstyle{\TripsBannerText}}\\\WorPTkeepWithNext
+[INSERTTRIPSPERPERSON]
+\WorPTlastLine}
 \def\[INSERTFILENAME]Body{\[INSERTFILENAME]Head\[INSERTFILENAME]Rows\[INSERTFILENAME]Foot}
 
 % COMMENT: the following template generates each row in the table
@@ -123,7 +131,8 @@
 
 % COMMENT: The caption needs some information that is computed from input in the WorPT file. 
 % COMMENT: The information will be defined as a latex \def and incorporated by a call-out to that definition, in the caption
-% COMMENT: Below is the template for the travel summary assumptions per person.
+% COMMENT: Below is the template for the travel summary assumptions per person (\perPersonNumberTripsList: no longer in the
+% COMMENT: caption, where the trips per team member are now rows of the table; kept for captions pasted before that).
 [STARTPERPERSONNUMBERTRIPSTEMPLATE]
 \smallIndent \textbf{[TEAMROLE]}: [NUMDOMTRIPS] domestic trip[DOMPLURALITY]; [NUMINTTRIPS] intern'l trip[INTPLURALITY];\newline
 [ENDPERPERSONNUMBERTRIPSTEMPLATE]

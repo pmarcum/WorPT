@@ -359,3 +359,22 @@ def test_tags_in_the_schedule_and_task_lists_wait_for_the_switch():
 def test_consolidate_merges_only_roles_with_the_same_tag():
     assert tables._consolidate(['co-I(1)', 'co-I(3)', 'co-I(2)']) == 'co-I(1,2,3)'
     assert tables._consolidate(['co-I(1)', 'co-I(3)', 'co-I(2)'], ['FM', 'FM', '']) == 'co-I(1,3)\\WorPTtag{FM}, co-I(2)'
+
+
+def test_travel_lists_the_trips_per_team_member_in_side_by_side_lists():
+    """Rows under the travel costs: role (written co-I 1, with any tag) and its domestic and international trips over the
+    grant, for each team member with trips; two lists side by side, three from TRIP_SIDES_FROM people, each list running
+    down before the next starts (the first half of the team on the left)."""
+    def plan(k, tag=''):
+        team = [person('a', 'PI', 'Alpha', trips=[(1, 0)])] + [person(f'p{i}', f'co-I({i})', f'Person{i:02d}', trips=[(2, 1)]) for i in range(1, k)]
+        team[1].tag = tag
+        return proposal([], team)
+    rows = lambda P: re.search(r'BannerFontstyle\{\\TripsBannerText\}\}\\\\\\WorPTkeepWithNext\n(.*?)\n\\WorPTlastLine', build(P, ['isANONtravel'])['isANONtravel'], re.S).group(1).split('\n')
+    two = rows(plan(5, 'FM'))
+    assert len(two) == 1 + 3 and two[0].count('\\TripsLabelFormat{Role}') == 2 and two[0].endswith('\\WorPTkeptLine')
+    assert '\\TripsRoleFormat{PI}' in two[1] and '\\TripsRoleFormat{co-I 3}' in two[1]                 # PI, then co-I 3 opposite it
+    assert '\\TripsRoleFormat{co-I 1\\WorPTtag{FM}}' in two[2] and '(' not in two[2].split('TripsRoleFormat')[1].split('}')[0]
+    assert two[3].count('\\TripsRoleFormat') == 1                                                      # an odd team: the last right side empty
+    three = rows(plan(tables.TRIP_SIDES_FROM))
+    assert three[0].count('\\TripsLabelFormat{Role}') == 3 and len(three) == 1 + -(-tables.TRIP_SIDES_FROM // 3)
+    assert rows(plan(tables.TRIP_SIDES_FROM - 1))[0].count('\\TripsLabelFormat{Role}') == 2

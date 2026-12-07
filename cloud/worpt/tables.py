@@ -665,7 +665,7 @@ def travel(c):
                 s = jsub(s, r'\[' + tag + f + r'\]', dollars(cost[kind][part][y]), every=False)
             s = jsub(s, r'\[' + tag + r'ALLTRIPS\]', dollars(cost[kind]['trip'][y] * trips[y, k]), every=False)
         years.append(s)
-    t = jrep(t, '[INSERTLISTOFYEARS]', _closing('\n'.join(years), t, '\\WorPTlastLine'))
+    t = jrep(t, '[INSERTLISTOFYEARS]', '\n'.join(years))
     t, persont = extract(t, 'STARTPERPERSONNUMBERTRIPSTEMPLATE', 'ENDPERPERSONNUMBERTRIPSTEMPLATE')
     plural = lambda k: '' if k == 1 else 's'                                                          # FIX-4
     lines = []
@@ -677,12 +677,49 @@ def travel(c):
                 s = jsub(s, r'\[' + k + r'\]', v, every=False)
             lines.append(s)
     t = jrep(t, '[INSERTPERPERSONNUMBERTRIPS]', '\n'.join(lines))
+    t = jrep(t, '[INSERTTRIPSPERPERSON]', _trips_per_person(c))
     tc = p.travel
     for k, v in (('NDAYSDOMESTICTRIP', general(tc.days[0])), ('DOMESTICPERDIEMDOLLARS', dollars(tc.perdiem[0])),
                  ('DOMESTICGROUNDTRAVELDOLLARS', dollars(tc.ground[0])), ('NDAYSINTERNATIONALTRIP', general(tc.days[1])),
                  ('INTERNATIONALPERDIEMDOLLARS', dollars(tc.perdiem[1])), ('INTERNATIONALGROUNDTRAVELDOLLARS', dollars(tc.ground[1]))):
         t = jsub(t, r'\[INSERT' + k + r'\]', v, every=False)
     return jsub(t, r'\[INSERTNGRANTYEARS\]', n)
+
+
+TRIP_SIDES_FROM = 17           # the trips per team member in three side-by-side lists from this many people, else two
+
+
+def _trips_per_person(c):
+    """The travel table's last rows: each team member with trips (role and tag, domestic and international trips over the
+    grant), in two side-by-side lists (three for a large team) that run down the first list, then the next. Two lists
+    fill the table's 9 columns as role (2 columns), domestic, international, twice; three as role, domestic,
+    international, three times."""
+    people = []
+    for pid in c['order']:
+        dom, intl = c['people'][pid]['trips'].sum(0)
+        if dom + intl > 0:
+            m = c['people'][pid]['m']
+            people.append((re.sub(r'\((\d+)\)$', r' \1', m.role) + tag_tex(m), general(dom), general(intl)))   # co-I(1) -> co-I 1
+    if not people: return '\\multicolumn{9}{|l|}{No trips planned.}\\\\'
+    sides = 3 if len(people) >= TRIP_SIDES_FROM else 2
+    lines = -(-len(people) // sides)
+    lists = [people[k * lines:(k + 1) * lines] for k in range(sides)]
+    span = 2 if sides == 2 else 1
+    def side(k, role, dom, intl, last):
+        edge = '|' if k == 0 else '!{\\color{\\TripsSideLineColor}\\vrule}'
+        cells = [f'\\multicolumn{{{span}}}{{{edge}l}}{{{role}}}', f'\\multicolumn{{1}}{{c}}{{{dom}}}',
+                 f'\\multicolumn{{1}}{{c{"|" if last and sides == 3 else ""}}}{{{intl}}}']
+        return ' & '.join(cells)
+    def line(entries, label=False):
+        out = []
+        for k, (role, dom, intl) in enumerate(entries):
+            fmt = (lambda x: f'\\TripsLabelFormat{{{x}}}') if label else (lambda x: x)
+            out.append(side(k, fmt(role) if label else (f'\\TripsRoleFormat{{{role}}}' if role else ''), fmt(dom), fmt(intl), k == sides - 1))
+        return ' & '.join(out) + (' & \\multicolumn{1}{c|}{}' if sides == 2 else '') + '\\\\'
+    rows = [line([('Role', 'Dom.', "Int'l")] * sides, label=True) + ' \\WorPTkeptLine']
+    for i in range(lines):
+        rows.append(line([lst[i] if i < len(lst) else ('', '', '') for lst in lists]))
+    return '\n'.join(rows)
 
 
 def nonlabor(c):

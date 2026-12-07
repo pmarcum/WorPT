@@ -63,11 +63,7 @@ While final destinations are not known at this time, domestic and international 
 per diem$+$M\&IE, car rental/day at \$\domesticPerDiemDollars\ and \$\domesticGroundTravelDollars, resp.
 \newline \newline \underline{\scshape{international}}:
 per diem$+$M\&IE, public transport/day estimated at  \$\internationalPerDiemDollars\ and \$\internationalGroundTravelDollars, resp.
-\newline \newline \underline{\scshape{Travel Per Team Member}}
-(summed over \grantYears-year grant):
-\newline
-\perPersonNumberTripsList\
-\newline All travel will be to present science results of this project at conferences and/or visits to home institutions of the team members for in-person collaboration. Note that above values above do not include institutional overhead.}
+\newline \newline All travel will be to present science results of this project at conferences and/or visits to home institutions of the team members for in-person collaboration. Note that above values above do not include institutional overhead.}
 \label{tab:isANONtravel}
 \end{isANONtravel}
 %::::::::::::::::::: end isANONtravel ::::::::::::::::::::::
@@ -114,6 +110,18 @@ Without this line, the table is set in landscape mode only when it needs to be: 
 \def\ContinuedAboveText{<mark>\tablename~\thetable\ (continued)</mark>}
 </code></pre>
 <i>auto</i> (the default): the table is one float when it fits on a page. When it doesn't (a long caption, for a large team), it is set where its paste-in block is and runs on over as many pages as it needs, upright or sideways (with <code>\LandScapetrue</code>, or when it needs landscape mode): the column headings are repeated at the top of each page, "continued" notes mark the breaks, and the caption comes once, at the end. <i>always</i> sets it that way even when it would fit; <i>never</i> always keeps it to one page.
+</td>
+</tr>
+
+<tr>
+<td><b>Trips per team member</b></td>
+<td><pre><code>
+\def\TripsBannerText{<mark>Trips per Team Member (summed over the \grantYears-year grant)</mark>}
+\def\TripsRoleFormat#1{<mark>\textbf{#1}</mark>}
+\def\TripsLabelFormat#1{<mark>\YearTripsDestLabelFontstyle{\color{\YearTripsDestLabelFontColor}{#1}}</mark>}
+\def\TripsSideLineColor{<mark>gray!50</mark>}
+</code></pre>
+Under the costs, each team member with trips: their role (co-I 1, coll 2, with any tag) and their domestic and international trips over the grant. The list is split into two lists side by side (three when 17 or more people have trips), each running down before the next starts. In a table across pages, these rows can break across pages too.
 </td>
 </tr>
 
