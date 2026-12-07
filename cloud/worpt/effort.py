@@ -49,6 +49,7 @@ class Assignment:
     weeks: float = 0.0   # funded weeks (a collaborator's are unfunded all the same)
     unfunded: float = 0.0   # unfunded weeks, on top of the funded ones
     lead: bool = False
+    filled: bool = False    # weeks chosen by Fill (a ? box), not typed
 
 
 @dataclass
@@ -140,6 +141,11 @@ def compute(members, goals, n_years, weeks_per_fte=52, rounding='nearest'):
         if not any(a.lead for a in it.assignments): checks.append(Check('fix', lab, 'has no task lead'))
         if not it.assignments or not any(a.weeks or a.unfunded for a in it.assignments): checks.append(Check('fix', lab, 'has no weeks assigned'))
         for a in it.assignments:
+            # under a week typed in a box: perhaps an FTE typed by mistake (a warning; small numbers of weeks are allowed)
+            for x, what in ((a.weeks, 'weeks'), (a.unfunded, 'unfunded weeks')):
+                if 0 < x < 1 and not (a.filled and what == 'weeks'):
+                    checks.append(Check('warn', lab, f'{a.person} has {x:g} {what}? These boxes take weeks, not FTE: {x:g} FTE for a year '
+                                                     f'is about {x * WEEKS_PER_YEAR:.0f} weeks', a.person))
             if a.person.lower() == TEAM:
                 who = [pidx[p] for p in ids if p not in named]
             elif a.person in pidx:

@@ -1332,7 +1332,7 @@ class Store:
         nodes = {i['id']: Item(i['title'], short_title=i.get('short_title', ''), description=i.get('description', ''), start=(i['start_year'], i['start_week']) if i['start_year'] and i['start_week'] else None,
                                end=(i['end_year'], i['end_week']) if i['end_year'] and i['end_week'] else None) for i in data['items']}
         for a in data['assignments']:
-            nodes[a['item_id']].assignments.append(Assignment('team' if a['is_team'] else short[a['member_id']], a['weeks'], a['unfunded'], a['is_lead']))
+            nodes[a['item_id']].assignments.append(Assignment('team' if a['is_team'] else short[a['member_id']], a['weeks'], a['unfunded'], a['is_lead'], filled=bool(a['fill'])))
         goals, order = [], {}
         for i in data['items']:                                     # items are sorted by position
             (goals if i['parent_id'] is None else nodes[i['parent_id']].children).append(nodes[i['id']])

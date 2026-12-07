@@ -67,6 +67,7 @@ input:disabled,select:disabled,textarea:disabled{opacity:.6}
 .tabs .undo .btn.freeze.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .tabs .undo .btn.freeze.on:disabled{opacity:1}
 .steps{position:relative}
+.unitline{margin:0 0 10px;padding:7px 10px;border-left:3px solid var(--accent);background:rgba(15,118,110,.06);font-size:13px}
 .tabs .undo .btn.nextstep{border-color:var(--accent);color:var(--accent);font-weight:600}
 .tabs .undo .btn.nextstep.alldone{border-color:var(--accent3);color:var(--accent3)}
 .steppanel{position:absolute;right:0;top:calc(100% + 6px);z-index:20;width:330px;background:#fff;border:1px solid var(--border2);border-radius:8px;box-shadow:0 8px 24px rgba(60,50,30,.16);padding:10px 14px}
@@ -998,7 +999,7 @@ function viewPlan() {
     '<span class="muted mono" style="font-size:10px">' + +pxw.toFixed(1) + ' px/week</span></div>';
   const iss = planIssues(nodes), tip = list => ' title="' + esc(list.join('\n')) + '"', amber = k => iss.fix.has(k) ? '' : ' warn';
   const head = '<div class="sg-head" style="' + tmpl + '"><div class="sg-ctl pin"' + pin(-2) + '>' + zoomer + toggle + '<span class="sg-h">Task categories, tasks and subtasks</span></div>' +
-    (cols ? P.members.map((m, i) => '<span class="sg-h c pin' + (iss.person[m.short_id] ? ' bad' + amber('p:' + m.short_id) : '') + '"' + pin(i, 3 + P.members.length - i) + tip([personName(m)].concat(iss.person[m.short_id] || [])) + '><span class="who" style="height:' + whoH + 'px"><i>' + esc(shortName(m)) + '</i></span><b>' + esc(m.short_id) + '</b><br>' + (isColl(m) ? 'weeks' : 'funded') + '</span>').join('') : '') +
+    (cols ? P.members.map((m, i) => '<span class="sg-h c pin' + (iss.person[m.short_id] ? ' bad' + amber('p:' + m.short_id) : '') + '"' + pin(i, 3 + P.members.length - i) + tip([personName(m)].concat(iss.person[m.short_id] || [])) + '><span class="who" style="height:' + whoH + 'px"><i>' + esc(shortName(m)) + '</i></span><b>' + esc(m.short_id) + '</b><br>' + (isColl(m) ? 'unfunded' : 'funded') + '<br>weeks</span>').join('') : '') +
     '<span class="sg-h c ftehead pin"' + pin(F, 2) + ' title="Each row\'s total effort, in FTE (funded and unfunded), as in the tables: a task\'s own; a task with subtasks adds up theirs (in italics), a task category its tasks\' (in bold). Hover a figure for its funded and unfunded parts.">' +
       (cols ? '<span class="who" style="height:' + whoH + 'px"></span>' : '') + '<b>FTE</b><br>total</span>' +
     '<div class="tl" style="grid-template-columns:repeat(' + NQ + ',minmax(0,1fr))">' +
@@ -1026,7 +1027,7 @@ function viewPlan() {
         return '<span class="sg-sum pin"' + pin(i) + '>' + (w ? wk(w) + unfTag(unfundedFor(it.id, m), isColl(m)) : '·') + '</span>';
       }
       const a = work.find(x => !x.is_team && x.member_id === m.id);
-      const ph = !a && team ? '(' + (team.fill && !+team.weeks ? team.fill : wk(+team.weeks || 0)) + ')' : '–';
+      const ph = !a && team ? '(' + (team.fill && !+team.weeks ? team.fill : wk(+team.weeks || 0)) + ')' : 'wks';   // the unit, where it is typed
       const u = a || team ? unfTag(unfundedFor(it.id, m), isColl(m)) : '';
       const bad = iss.cell[it.id + ':' + m.short_id];
       return '<span class="sg-cell pin' + (bad ? ' bad' + amber('c:' + it.id + ':' + m.short_id) : '') + '"' + pin(i) + (bad ? tip(bad) : '') + '><input type="text" inputmode="decimal" data-num="dec" class="wk' + (a ? ' on' : '') + (a && a.fill ? ' fill' : '') + '" data-cell="' + it.id + ':' + m.id + '" data-key="cell:' + it.id + ':' + m.id + '" value="' + (a ? esc(a.fill ? fillShown(a) : a.weeks) : '') + '"' +
@@ -1043,6 +1044,7 @@ function viewPlan() {
       (open ? '<div class="sg-details card stack">' + viewItem(n, nodes) + '</div>' : '');
   }).join('');
   return '<section class="card" aria-label="Schedule">' +
+    '<p class="unitline"><b>Type WEEKS of effort</b> for the task\'s whole timeline into the boxes: not FTE, not hours, not percent. WorPT works out the FTE (shown in the FTE column).</p>' +
     '<div class="scroll' + (zoomed ? ' zoomed' : '') + '" id="plan-scroll" style="' + calBg(pxw) + '"><div style="min-width:' + minW + 'px">' + head +
     (rows || '<p class="muted" style="padding:14px 4px">No task categories yet. Start with a task category (a group of related tasks), then add tasks to it.</p>') + '</div></div>' +
     '<div class="row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)"><button type="button" class="btn" data-act="addCategory">+ Task category</button>' +

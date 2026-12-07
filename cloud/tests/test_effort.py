@@ -224,3 +224,12 @@ def test_an_item_with_no_title_is_flagged_and_still_counted():
     r = compute([Member('a')], [Item(' ', children=[Item('', start=(1, 1), end=(1, 52), assignments=[Assignment('a', 26, lead=True)])])], 1)
     assert [(c.level, c.item, c.message) for c in r['checks']] == [('warn', 'A', 'has no title'), ('warn', 'A1', 'has no title')]
     assert r['weeks'][0, 0] == pytest.approx(26)
+
+
+def test_under_a_week_typed_in_a_box_is_flagged_as_perhaps_an_fte():
+    m = [Member('a'), Member('b')]
+    leaf = Item('x', start=(1, 1), end=(1, 52), assignments=[Assignment('a', 0.5, lead=True), Assignment('b', 3, 0.25),
+                                                            Assignment('team', 0.3, filled=True)])
+    msgs = [(c.level, c.item, c.message) for c in compute(m, [Item('G', children=[leaf])], 1)['checks']]
+    assert msgs == [('warn', 'A1', 'a has 0.5 weeks? These boxes take weeks, not FTE: 0.5 FTE for a year is about 26 weeks'),
+                    ('warn', 'A1', 'b has 0.25 unfunded weeks? These boxes take weeks, not FTE: 0.25 FTE for a year is about 13 weeks')]
