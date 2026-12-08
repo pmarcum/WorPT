@@ -646,9 +646,10 @@ def test_any_member_edits_trips_but_not_other_member_fields(team):
 
 
 
-def test_any_member_enters_months_on_other_funded_projects(team):
-    """The months each person has committed to other currently funded projects (per year) may be entered by anyone on
-    the work plan, as trips may; they reach the work-effort table, can be undone, and come back with a snapshot."""
+def test_months_on_other_funded_projects_are_kept_but_not_shown(team):
+    """Months on other currently funded projects (per year), which older plans have, are still kept: anyone on the work
+    plan may set them, as trips, they can be undone and come back with a snapshot. The dashboard no longer asks for them
+    and no table shows them: the work-effort tables give Funded, Not Funded and Total."""
     ann, bob, pid = team['ann'], team['bob'], team['pid']
     aa = ann.ok('get', f'/api/proposals/{pid}')['members'][0]
     assert aa['other_months'] == []
@@ -656,7 +657,7 @@ def test_any_member_enters_months_on_other_funded_projects(team):
     assert aa['other_months'] == [1.0, 2.5, 0.0]
     assert you(bob, pid)['undo'] == "changing Ann Annson's months on other funded projects"
     latex = ann.ok('get', f'/api/proposals/{pid}/tables/NOTANONworkEffort')['latex']
-    assert re.search(r'Ann +Annson', latex) and '\\MonthsFormat{\\WorkEffortValue{2.5}{' in latex and '\\WorkEffortSumCell{\\WorkEffortValue{3.5}{' in latex
+    assert re.search(r'Ann +Annson', latex) and 'WorkEffortValue{2.5}' not in latex and 'WorkEffortValue{3.5}' not in latex
     for bad in (['x', 1, 2], 'twelve', 3):
         bob.no('patch', f"/api/members/{aa['id']}", dict(version=aa['version'], other_months=bad), code='invalid')
     snap = ann.ok('post', f'/api/proposals/{pid}/snapshots', dict(name='with months'))['snapshot']

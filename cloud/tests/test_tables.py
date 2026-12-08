@@ -1,5 +1,6 @@
 """Tests for the LaTeX table generators: one test per deliberate correction, plus subtasks and helpers."""
 import pathlib, re, sys
+from decimal import Decimal
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from worpt.model import Person, Assignment, Item, Proposal, TravelCosts, NonlaborItem
 from worpt import tables
@@ -172,9 +173,10 @@ def test_team_order_by_kind_of_role_then_last_name():
 
 # ------------------------------------------------ the work-effort table (NASA's Table of Work Effort)
 def test_work_effort_months_come_from_the_ftes_and_add_up():
-    """NASA Support = funded FTE x 12, Total = all FTE x 12, to one decimal; Other Funded Projects as entered (to one
-    decimal); the Sum columns add each person's years and the bottom row the team, using the months as shown; no
-    months at all is \\ZeroMonths; roles as NASA names them, with WorPT's numbers; the team in the tables' order."""
+    """Funded = funded FTE x 12, Not Funded = unfunded FTE x 12, to one decimal, and Total their sum as shown; the Sum
+    columns add each person's years and the bottom row the team, using the months as shown; no months at all is
+    \\ZeroMonths; roles as NASA names them, with WorPT's numbers; the team in the tables' order. Months typed in for
+    other funded projects (an older plan's) are not shown."""
     members = [person('c', 'coll(1)', 'Gamma', us=False, other_months=[0.25]), person('b', 'co-I(1)', 'Beta'),
                person('a', 'PI', 'Alpha', other_months=[1, 2])]
     goals = [Item('Goal', children=[task('T1', [('a', 26, 0), ('b', 0, 13), ('c', 5.2, 0)], start=(1, 1), end=(1, 52))])]
@@ -183,28 +185,39 @@ def test_work_effort_months_come_from_the_ftes_and_add_up():
     assert list(rows) == ['Alpha', 'Beta', 'Gamma'] and rows == {'Alpha': 'PI', 'Beta': 'Co-I 1', 'Gamma': 'collab 1'}
     cells = lambda who, k=0: [v[k] for v in re.findall(r'\\MonthsFormat\{\\WorkEffortValue\{([^}]*)\}\{([^}]*)\}\}', next(l for l in t.splitlines() if who in l))]
     z = '\\ZeroMonths'
-    assert cells('Alpha') == ['6.0', '6.0', '1.0', z, z, '2.0', '6.0', '6.0', '3.0']     # year 1, year 2, sum
-    assert cells('Beta') == [z, '3.0', z, z, z, z, z, '3.0', z]                          # wholly unfunded
-    assert cells('Gamma') == [z, '1.2', '0.3', z, z, z, z, '1.2', '0.3']                 # a collaborator: no NASA support
+    assert cells('Alpha') == ['6.0', z, '6.0', z, z, z, '6.0', z, '6.0']             # year 1, year 2, sum: Funded, Not Funded, Total
+    assert cells('Beta') == [z, '3.0', '3.0', z, z, z, z, '3.0', '3.0']              # wholly unfunded
+    assert cells('Gamma') == [z, '1.2', '1.2', z, z, z, z, '1.2', '1.2']             # a collaborator: never funded
     sums = lambda k: [v[k] for v in re.findall(r'\\WorkEffortSumCell\{\\WorkEffortValue\{([^}]*)\}\{([^}]*)\}\}', t)]
-    assert sums(0) == ['6.0', '10.2', '1.3', z, z, '2.0', '6.0', '10.2', '3.3']
-    # the same cells in FTE: the FTE tables' numbers; other funded months / 12 rounded as WorPT rounds FTE (1 month: 0.01
-    # steps below 0.1 FTE -> 0.08; 2 months: 0.05 steps -> 0.15); the sums add the FTEs shown (a person's Sum: FTE-years)
+    assert sums(0) == ['6.0', '4.2', '10.2', z, z, z, '6.0', '4.2', '10.2']
+    # the same cells in FTE: the FTE tables' numbers, Total their sum; the sums add the FTEs shown (a person's Sum: FTE-years)
     f = '\\ZeroFTE'
-    assert cells('Alpha', 1) == ['0.50', '0.50', '0.08', f, f, '0.15', '0.50', '0.50', '0.23']
-    assert cells('Beta', 1) == [f, '0.25', f, f, f, f, f, '0.25', f]
-    assert cells('Gamma', 1) == [f, '0.10', '0.02', f, f, f, f, '0.10', '0.02']
-    assert sums(1) == ['0.50', '0.85', '0.10', f, f, '0.15', '0.50', '0.85', '0.25']
+    assert cells('Alpha', 1) == ['0.50', f, '0.50', f, f, f, '0.50', f, '0.50']
+    assert cells('Beta', 1) == [f, '0.25', '0.25', f, f, f, f, '0.25', '0.25']
+    assert cells('Gamma', 1) == [f, '0.10', '0.10', f, f, f, f, '0.10', '0.10']
+    assert sums(1) == ['0.50', '0.35', '0.85', f, f, f, '0.50', '0.35', '0.85']
     assert '\\def\\WidestNumber{\\WorkEffortValue{10.2}{0.50}}' in t
+    assert '\\SubheadFont\\FundedLabel & \\SubheadFont\\NotFundedLabel & \\SubheadFont\\TotalLabel' in t and 'ThisProject' not in t
     spec = next(l for l in t.splitlines() if l.startswith('|>{\\columncolor'))                      # the year columns, shaded
     assert [spec.count(c) for c in ('OddYearColor', 'EvenYearColor', 'SumColor')] == [3, 3, 3] and '[INSERT' not in t
+    assert spec.count('!{\\TotalRule}') == 3                                     # the gray line before each Total
+
+
+def test_work_effort_total_is_the_sum_shown():
+    """A Total adds up the two numbers printed beside it, even where rounding all the effort at once would differ."""
+    members = [person('a', 'PI', 'Alpha')]
+    goals = [Item('Goal', children=[task('T1', [('a', 5.5, 5.5)], start=(1, 1), end=(1, 52))])]
+    t = build(proposal(goals, members, n_years=1), ['NOTANONworkEffort'])['NOTANONworkEffort']
+    for k in (0, 1):
+        f, u, tot = [Decimal(v[k]) for v in re.findall(r'\\MonthsFormat\{\\WorkEffortValue\{([^}]*)\}\{([^}]*)\}\}', next(l for l in t.splitlines() if 'Alpha' in l))][:3]
+        assert f + u == tot and f and u
 
 
 def test_anonymous_work_effort_has_numbered_roles_and_the_same_months():
     """isANONworkEffort: no names, each row NASA's role name with WorPT's number (Co-I 2, collab 1, Postdoc 1;
     PI and Science PI unnumbered), in the same order and with the same months as NOTANONworkEffort; one column fewer."""
-    members = [person('c', 'coll(1)', 'Gamma', us=False, other_months=[0.25]), person('b', 'co-I(2)', 'Beta'),
-               person('a', 'PI', 'Alpha', other_months=[1, 2]), person('s', 'Sci-PI', 'Sigma'), person('p', 'pd(1)', 'Pi')]
+    members = [person('c', 'coll(1)', 'Gamma', us=False), person('b', 'co-I(2)', 'Beta'),
+               person('a', 'PI', 'Alpha'), person('s', 'Sci-PI', 'Sigma'), person('p', 'pd(1)', 'Pi')]
     goals = [Item('Goal', children=[task('T1', [('a', 26, 0), ('b', 13, 13), ('c', 5.2, 0), ('s', 4, 0), ('p', 52, 0)],
                                          start=(1, 1), end=(1, 52))])]
     out = build(proposal(goals, members, n_years=2), ['NOTANONworkEffort', 'isANONworkEffort'])

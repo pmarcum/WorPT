@@ -48,7 +48,7 @@
 \def\WorkEffortEvenYearColor{gray!38}  % Year 2, Year 4 ...
 \def\WorkEffortSumColor{white}         % the Sum columns
 \def\WorkEffortSumRowColor{white}      % the "Sum of work effort" row
-\def\NasaTotalLineColor{gray}          % the line between NASA Support and Total (dashed in NASA's form)
+\def\TotalLineColor{gray}              % the line before each Total column
 
 %--- column headers
 \def\NameLabel{\textbf{Name}}
@@ -56,12 +56,11 @@
 \def\CommitmentLabel{\textbf{Commitment (\WorkEffortUnitWords\ per year)}}
 \def\YearLabel#1{\textbf{\textit{Year #1}}}
 \def\SumLabel{\textbf{\textit{Sum}}}
-\def\SubheadFont{\scriptsize\itshape}  % "This Project", "NASA Support", "Total", "Other Funded Projects"
+\def\SubheadFont{\scriptsize\itshape}  % "Funded", "Not Funded", "Total"
 \def\SmallSubheadFont{\tiny\itshape} % the same, for a table too wide for the page otherwise (see MinNameWidth)
-\def\ThisProjectLabel{This Project}
-\def\NasaSupportLabel{NASA Support}
-\def\TotalLabel{Total}
-\def\OtherFundedLabel{Other Funded Projects}
+\def\FundedLabel{Funded}               % funded by this proposal
+\def\NotFundedLabel{Not Funded}         % committed to this project, not funded by this proposal
+\def\TotalLabel{Total}                 % the two added
 
 %--- the rows
 \def\NameFormat#1{#1}                  % a team member's name
@@ -77,11 +76,11 @@
 \def\NumberYears{[INSERTLASTYEAR]}
 \def\WidestNumber{\WorkEffortValue{[INSERTWIDESTNUMBER]}{[INSERTWIDESTFTE]}}   % the widest number in the month columns
 \def\[INSERTFILENAME]Roles#1{[INSERTROLELIST]}   % each role in the Role column, for its width
-\def\NasaTotalRule{{\color{\NasaTotalLineColor}\vrule}}
+\def\TotalRule{{\color{\TotalLineColor}\vrule}}
 \def\WorkEffortSumCell#1{\cellcolor{\WorkEffortSumRowColor}\SumFormat{#1}}
 
-%--- the table's columns: Name, Role, then three for each year and three for the sums (NASA Support, Total, Other
-% Funded Projects), each year's shaded (written out year by year: aastex and revtex misread a repeat inside a repeat)
+%--- the table's columns: Name, Role, then three for each year and three for the sums (Funded, Not
+% Funded, Total), each year's shaded (written out year by year: aastex and revtex misread a repeat inside a repeat)
 \def\[INSERTFILENAME]Columns{
 |>{\raggedright\arraybackslash\leavevmode}p{\WorPTtitleWidth}% Name: the width left over
 |>{\leavevmode}p{\WorPTroleWidth}% Role: as wide as the widest role (measured, so a table across pages is right on the first run)
@@ -90,7 +89,7 @@
 
 % COMMENT: the following template is used for each year (and once for the sums), and gives INSERTYEARCOLUMNS above
 [STARTYEARCOLUMNSTEMPLATE]
-|>{\columncolor{[INSERTYEARCOLOR]}\centering\arraybackslash\leavevmode}p{\WorPTnumberWidth}!{\NasaTotalRule}>{\columncolor{[INSERTYEARCOLOR]}\centering\arraybackslash\leavevmode}p{\WorPTnumberWidth}|>{\columncolor{[INSERTYEARCOLOR]}\centering\arraybackslash\leavevmode}p{\WorPTnumberWidth}
+|>{\columncolor{[INSERTYEARCOLOR]}\centering\arraybackslash\leavevmode}p{\WorPTnumberWidth}|>{\columncolor{[INSERTYEARCOLOR]}\centering\arraybackslash\leavevmode}p{\WorPTnumberWidth}!{\TotalRule}>{\columncolor{[INSERTYEARCOLOR]}\centering\arraybackslash\leavevmode}p{\WorPTnumberWidth}
 [ENDYEARCOLUMNSTEMPLATE]
 
 %--- the widths: the month columns as wide as their widest heading word or number; then the rest of the table measured
@@ -121,8 +120,7 @@
   \[INSERTFILENAME]RoleWide{\RoleLabel}\[INSERTFILENAME]Roles\[INSERTFILENAME]RoleWide
   \global\WorPTnumberWidth=0pt
   \def\[INSERTFILENAME]Wide##1{\sbox0{##1}\[INSERTFILENAME]AtLeast\WorPTnumberWidth{\wd0}}%
-  \[INSERTFILENAME]Wide{\SubheadFont NASA}\[INSERTFILENAME]Wide{\SubheadFont Support}\[INSERTFILENAME]Wide{\SubheadFont Total}%
-  \[INSERTFILENAME]Wide{\SubheadFont Other}\[INSERTFILENAME]Wide{\SubheadFont Funded}\[INSERTFILENAME]Wide{\SubheadFont Projects}%
+  \[INSERTFILENAME]Wide{\SubheadFont Funded}\[INSERTFILENAME]Wide{\SubheadFont Not}\[INSERTFILENAME]Wide{\SubheadFont Total}%
   \[INSERTFILENAME]Wide{\MonthsFormat{\WidestNumber}}\[INSERTFILENAME]Wide{\SumFormat{\WidestNumber}}%
   \[INSERTFILENAME]Width{\dimen2}\dimen4=\dimen0
   \[INSERTFILENAME]Width{0pt}\dimen6=\dimen0}
@@ -161,7 +159,6 @@
 \cline{3-[INSERTLASTCOLUMN]}
  & [INSERTYEARHEADERS]\\
 \cline{3-[INSERTLASTCOLUMN]}
- & [INSERTTHISPROJECTHEADERS]\\
 \WorPTunlessMeasuring{\NameLabel} & \RoleLabel [INSERTMONTHHEADERS]\\
 \hline}
 
@@ -169,11 +166,8 @@
 [STARTYEARHEADERTEMPLATE]
 & \multicolumn{3}{c|}{\cellcolor{[INSERTYEARCOLOR]}\WorPTnoWidth{[INSERTYEARLABEL]}}
 [ENDYEARHEADERTEMPLATE]
-[STARTTHISPROJECTHEADERTEMPLATE]
-& \multicolumn{2}{l|}{\cellcolor{[INSERTYEARCOLOR]}\rlap{\SubheadFont\ThisProjectLabel}} &
-[ENDTHISPROJECTHEADERTEMPLATE]
 [STARTMONTHHEADERTEMPLATE]
- & \SubheadFont\NasaSupportLabel & \SubheadFont\TotalLabel & \SubheadFont\OtherFundedLabel
+ & \SubheadFont\FundedLabel & \SubheadFont\NotFundedLabel & \SubheadFont\TotalLabel
 [ENDMONTHHEADERTEMPLATE]
 
 %--- a row for each team member, in the order of the other tables (PI, co-Is, ..., collaborators)
@@ -185,7 +179,7 @@
 \NameFormat{\WorPTunlessMeasuring{[INSERTNAME]}} & \RoleFormat{[INSERTROLE]} [INSERTMONTHS]\\ \hline
 [ENDPERSONTEMPLATE]
 [STARTMONTHSTEMPLATE]
- & \MonthsFormat{[INSERTNASASUPPORT]} & \MonthsFormat{[INSERTTOTAL]} & \MonthsFormat{[INSERTOTHERFUNDED]}
+ & \MonthsFormat{[INSERTFUNDED]} & \MonthsFormat{[INSERTNOTFUNDED]} & \MonthsFormat{[INSERTTOTAL]}
 [ENDMONTHSTEMPLATE]
 
 %--- the sums, and the comments
@@ -195,7 +189,7 @@
 \multicolumn{[INSERTLASTCOLUMN]}{|p{\WorPTspanWidth}|}{\WorPTunlessMeasuring{\CommentsLabel\ \WorkEffortComments}}\\\WorPTkeepWithNext
 \WorPTlastLine}
 [STARTSUMMONTHSTEMPLATE]
- & \WorkEffortSumCell{[INSERTNASASUPPORT]} & \WorkEffortSumCell{[INSERTTOTAL]} & \WorkEffortSumCell{[INSERTOTHERFUNDED]}
+ & \WorkEffortSumCell{[INSERTFUNDED]} & \WorkEffortSumCell{[INSERTNOTFUNDED]} & \WorkEffortSumCell{[INSERTTOTAL]}
 [ENDSUMMONTHSTEMPLATE]
 
 \def\[INSERTFILENAME]Body{\[INSERTFILENAME]Head\[INSERTFILENAME]Rows\[INSERTFILENAME]Foot}

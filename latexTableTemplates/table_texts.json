@@ -36,7 +36,7 @@
     "worpt": "Add once, to your preamble: loads worpt.sty, which every WorPT table needs. Not a table. With gooTeX there is nothing to copy: gooTeX always uses the latest worpt.sty, straight from the WorPT server. Without gooTeX, copy worpt.sty into your LaTeX project's folder.",
     "isANONtasks": "For the science justification part of the S/T/M; an alternative to isANONschedule. Task descriptions under their categories (bold blue banners), each with its start and finish (year and quarter), task lead and team expertise, by role only (no names). No FTE figures.",
     "isANONfte": "For the anonymized Work Effort section (outside the 15-page science justification); an alternative to isANONworkEffort. Three sections under bold blue banners: effort funded by this proposal, not funded by it, and the total, with FTE per year and in all for each team role. No tasks.",
-    "isANONworkEffort": "NASA's Table of Work Effort: months per year for each person (NASA support, total, other funded projects), rows labeled by role. NASA's anonymized personnel and work-effort table.",
+    "isANONworkEffort": "For the anonymized Work Effort section (outside the 15-page science justification); a more concise alternative to isANONfte. Effort funded and not funded by this proposal, and their total, in columns, for each role. Each year is shaded gray, with the sums to the right. No tasks.",
     "isANONteamSummaries": "Not a table: a paragraph per person on their role, each starting with the role; names and gendered pronouns replaced. For the anonymized team description.",
     "isANONschedule": "The schedule: tasks with their timelines across the years, who leads and works on each (by role, funded or unfunded), and effort totals. For the S/T/M work plan.",
     "isANONpapers": "Not a table: the planned papers, numbered by finish date, each with its finish quarter and description. For the publication plan.",
@@ -44,7 +44,7 @@
     "isANONnonlabor": "Budget items other than labor (equipment, publications, computing, ...), with travel as two rolled-up lines. No names. For the budget justification.",
     "NOTANONtasks": "Tasks under their categories, each with its lead and helpers by name. No effort figures or timeline. For the non-anonymized material (e.g. NASA's Expertise and Resources document).",
     "NOTANONfte": "Each person's FTE per year, funded and unfunded, by name. For the non-anonymized material.",
-    "NOTANONworkEffort": "NASA's Table of Work Effort with names. For the Expertise and Resources document.",
+    "NOTANONworkEffort": "The Table of Work Effort with names: effort funded and not funded by this proposal, and their total, for each person by year. For the Expertise and Resources document.",
     "NOTANONteamSummaries": "Not a table: a paragraph per person on their role, each starting with their name. For the Expertise and Resources document.",
     "NOTANONhst": "Team roles in HST Phase II format: name, role, institution (U.S. or not), funded or not, FTE, and a short role summary. Rarely needed."
   }

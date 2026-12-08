@@ -398,10 +398,9 @@ def work_effort_doc(tmp_path, cls, P, extra=''):
 
 
 def work_effort_plan(years, people=0):
-    """A real plan over `years` years, with months on other funded projects; or `people` copies of its team, no tasks."""
+    """A real plan over `years` years; or `people` copies of its team, no tasks."""
     import copy, dataclasses
     P = dataclasses.replace(load(CASES[1]), n_years=years)
-    for m in P.members: m.other_months = [1.5] * years
     if not people: return P
     team = []
     for k in range(people):

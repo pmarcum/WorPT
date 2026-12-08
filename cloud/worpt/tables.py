@@ -16,7 +16,7 @@ timeline and FTE with no people of its own.
 import dataclasses, json, math, os, pathlib, re
 from decimal import Decimal, ROUND_HALF_UP
 import numpy as np
-from .effort import Check, compute, label_tree, mround, parts_note, TEAM, WEEKS_PER_YEAR, WEEKS_PER_QUARTER, week_index, SMALL_FTE, SMALL_STEP, DEFAULT_STEP
+from .effort import Check, compute, label_tree, parts_note, TEAM, WEEKS_PER_YEAR, WEEKS_PER_QUARTER, week_index
 
 TEMPLATE_DIR = pathlib.Path(os.environ.get('WORPT_TEMPLATES') or pathlib.Path(__file__).resolve().parents[2] / 'latexTableTemplates')
 ROUND_DOLLARS = 5
@@ -771,19 +771,18 @@ def work_effort_numbered_role(role):
 
 
 def work_effort(c, name='NOTANONworkEffort'):
-    """NASA's Table of Work Effort: for each team member and each year, the months funded by this proposal (NASA
-    Support), all their months on this project (Total), and their months on other currently funded projects (as entered
-    in WorPT); then the sums over the years, and over the team. Months are the FTE the other tables show, times 12, to
-    one decimal; the sums add up the months shown. NOTANONworkEffort names each person and their numbered role (Co-I 2,
-    WorPT's number); isANONworkEffort has no names, only the same numbered roles.
+    """The Table of Work Effort: for each team member and each year, the months on this project that this proposal funds
+    (Funded), the months on it that it does not fund (Not Funded) and their sum (Total); then the sums over the years,
+    and over the team. Months are the FTE the FTE tables show, times 12, to one decimal; each Total, and every sum, adds
+    up the months shown, so every row and column adds up as printed. NOTANONworkEffort names each person and their
+    numbered role (Co-I 2, WorPT's number); isANONworkEffort has no names, only the same numbered roles.
     Every cell holds both numbers, \\WorkEffortValue{months}{FTE}, and worpt.sty's \\WorkEffortUnits switch picks which
-    is printed. The FTEs are the ones the FTE tables show (two decimals); other funded months become FTE (months / 12)
-    rounded as WorPT rounds FTE (0.01 below 0.1 FTE, else the person's FTE accuracy); the FTE sums add up the FTEs
-    shown, so a person's Sum is their FTE-years, as in the FTE tables' Total."""
+    is printed. The FTEs are the ones the FTE tables show (two decimals); their Totals and sums add up the FTEs shown, so
+    a person's Sum is their FTE-years, as in the FTE tables."""
     n, anonymous = c['n'], name.startswith('isANON')
     t = template(name)
     tp = {}
-    for key, tag in (('cols', 'YEARCOLUMNS'), ('year', 'YEARHEADER'), ('project', 'THISPROJECTHEADER'), ('month', 'MONTHHEADER'),
+    for key, tag in (('cols', 'YEARCOLUMNS'), ('year', 'YEARHEADER'), ('month', 'MONTHHEADER'),
                      ('person', 'PERSON'), ('months', 'MONTHS'), ('sums', 'SUMMONTHS')):
         t, tp[key] = extract(t, f'START{tag}TEMPLATE', f'END{tag}TEMPLATE')
     tenth = lambda v: Decimal(fixed(v, 1))
@@ -793,19 +792,17 @@ def work_effort(c, name='NOTANONworkEffort'):
     labels = [f'\\YearLabel{{{y + 1}}}' for y in range(n)] + ['\\SumLabel']
     groups = lambda tpl: ''.join(tpl.replace('[INSERTYEARCOLOR]', col).replace('[INSERTYEARLABEL]', lab) for col, lab in zip(colors, labels))
     def cells(tpl, triples, ftes):
-        return ''.join(jrep(jrep(jrep(tpl, '[INSERTNASASUPPORT]', shown(a, fa)), '[INSERTTOTAL]', shown(b, fb)), '[INSERTOTHERFUNDED]', shown(o, fo))
-                       for (a, b, o), (fa, fb, fo) in zip(triples, ftes))
+        return ''.join(jrep(jrep(jrep(tpl, '[INSERTFUNDED]', shown(a, fa)), '[INSERTNOTFUNDED]', shown(b, fb)), '[INSERTTOTAL]', shown(t, ft))
+                       for (a, b, t), (fa, fb, ft) in zip(triples, ftes))
     add = lambda rows3: [tuple(sum((r[k] for r in rows3), Decimal(0)) for k in range(3))]
     rows, team, team_fte, numbers, fte_numbers = [], [[Decimal(0)] * 3 for _ in range(n + 1)], [[Decimal(0)] * 3 for _ in range(n + 1)], [], []
     for pid in c['order']:
         q = c['people'][pid]
         fte = c['r']['person_year'][q['idx']]
-        other = list(q['m'].other_months or [])[:n] + [0] * max(0, n - len(q['m'].other_months or []))
-        years = [(tenth(fte[y][2] * 12), tenth(fte[y][0] * 12), tenth(other[y])) for y in range(n)]
+        both = lambda f, u: (f, u, f + u)                      # Funded, Not Funded, and their sum as shown
+        years = [both(tenth(fte[y][2] * 12), tenth(fte[y][1] * 12)) for y in range(n)]
         triples = years + add(years)
-        step = lambda x: SMALL_STEP if x < SMALL_FTE else (q['m'].fte_accuracy or DEFAULT_STEP)
-        other_fte = [hundredth(mround(float(v) / 12, step(float(v) / 12), c['p'].rounding)) for v in other]
-        fyears = [(hundredth(fte[y][2]), hundredth(fte[y][0]), other_fte[y]) for y in range(n)]
+        fyears = [both(hundredth(fte[y][2]), hundredth(fte[y][1])) for y in range(n)]
         ftes = fyears + add(fyears)
         for y, (tr, fr) in enumerate(zip(triples, ftes)):
             team[y] = [a + b for a, b in zip(team[y], tr)]
@@ -823,7 +820,7 @@ def work_effort(c, name='NOTANONworkEffort'):
                  ('[INSERTROLELIST]', ''.join('#1{' + work_effort_numbered_role(c['people'][pid]['m'].role) + (tag_tex(c['people'][pid]['m']) if anonymous else '') + '}'
                                               for pid in c['order'])),
                  ('[INSERTYEARCOLUMNS]', groups(tp['cols'])), ('[INSERTYEARHEADERS]', groups(tp['year'])),
-                 ('[INSERTTHISPROJECTHEADERS]', groups(tp['project'])), ('[INSERTMONTHHEADERS]', tp['month'] * (n + 1)),
+                 ('[INSERTMONTHHEADERS]', tp['month'] * (n + 1)),
                  ('[INSERTPERSONROWS]', '\n'.join(rows)), ('[INSERTSUMMONTHS]', cells(tp['sums'], team, team_fte))):
         t = t.replace(k, str(v))
     return t

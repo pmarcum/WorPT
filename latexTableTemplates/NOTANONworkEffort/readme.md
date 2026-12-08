@@ -11,10 +11,9 @@
 <td>
 <details>
 <summary><b>NOTANONworkEffort</b> (description)</summary>
-<b>NOTANONworkEffort</b> is NASA's Table of Work Effort (as in the Earth Science Division's template): for each team
-member and each year, the months committed to this project that this proposal funds (<i>NASA Support</i>), all the
-months they commit to this project, funded by this proposal or not (<i>Total</i>), and the months committed to other
-currently funded projects (<i>Other Funded Projects</i>); then the sums over the years (<i>Sum</i>) and over the team
+<b>NOTANONworkEffort</b> is the Table of Work Effort (laid out as in NASA's Earth Science Division template): for each team
+member and each year, the months committed to this project that this proposal funds (<i>Funded</i>), the months
+committed to it that this proposal does not fund (<i>Not Funded</i>), and their sum (<i>Total</i>); then the sums over the years (<i>Sum</i>) and over the team
 (<i>Sum of work effort</i>), and a Comments row.
 </details>
 </td>
@@ -44,11 +43,11 @@ Add this line to the preamble of your document, as the last package loaded (afte
 <details>
 <summary><b>Where the numbers come from</b></summary>
 <ul>
-<li><i>NASA Support</i> and <i>Total</i> come from the work plan: a person's funded FTE in a year, and all their FTE that year (funded and unfunded), as the other WorPT tables show them, times 12, to one decimal. A collaborator's NASA Support is always 0.</li>
-<li><i>Other Funded Projects</i>: in WorPT's Team tab, under "Months on other currently funded projects", enter for each person and each year the months committed to other <b>currently</b> funded projects (those listed in Current and Pending Support; not pending ones). Anyone on the work plan may enter them.</li>
+<li><i>Funded</i> and <i>Not Funded</i> come from the work plan: a person's funded and unfunded FTE in a year, as the FTE tables show them, times 12, to one decimal. A collaborator's Funded is always 0.</li>
+<li><i>Total</i> is Funded plus Not Funded, as shown.</li>
 <li>The <i>Sum</i> columns add up each person's years, and the <i>Sum of work effort</i> row adds up the team, using the months as shown (so the sums always match the numbers above them).</li>
 <li>No months at all is shown as 0.</li>
-<li><b>Months or FTE.</b> Every number is in the file twice, in months and in FTE, and a switch picks which is printed: <code>\WorkEffortUnits{FTE}</code> in your preamble (after <code>\usepackage{worpt}</code>) sets both work effort tables, named and anonymous, in FTE; <code>\WorkEffortUnits{months}</code> (the default) in months. Written between a table's <code>\input</code> and <code>\begin</code> lines, it changes that table only. The heading and the caption say months or FTE to match. In FTE: <i>NASA Support</i> and <i>Total</i> are the FTEs the FTE tables show; <i>Other Funded Projects</i> are the months entered, divided by 12 and rounded as WorPT rounds FTE (to 0.01 below 0.1 FTE, otherwise to the person's FTE accuracy); a person's <i>Sum</i> adds up their years' FTEs (FTE-years, as in the FTE tables' Total), and the <i>Sum of work effort</i> row adds up the team.</li>
+<li><b>Months or FTE.</b> Every number is in the file twice, in months and in FTE, and a switch picks which is printed: <code>\WorkEffortUnits{FTE}</code> in your preamble (after <code>\usepackage{worpt}</code>) sets both work effort tables, named and anonymous, in FTE; <code>\WorkEffortUnits{months}</code> (the default) in months. Written between a table's <code>\input</code> and <code>\begin</code> lines, it changes that table only. The heading and the caption say months or FTE to match. In FTE: <i>Funded</i> and <i>Not Funded</i> are the FTEs the FTE tables show, and <i>Total</i> their sum; a person's <i>Sum</i> adds up their years' FTEs (FTE-years, as in the FTE tables), and the <i>Sum of work effort</i> row adds up the team.</li>
 <li>The team is listed as in the other tables: PI, Science PI, Admin PI, Co-Is, postdocs, grad and undergrad students, anyone with another role, collaborators; by last name within each.</li>
 <li>The Role column gives NASA's role name with WorPT's number (PI, Science PI, Co-I 1, Postdoc 1, collab 1 ...), the same numbers the anonymous tables use.</li>
 </ul>
@@ -64,7 +63,7 @@ Add this line to the preamble of your document, as the last package loaded (afte
 <ol>
 <li>COPY the lines in the code block below, then</li>
 <li>PASTE into your document WHERE you want the content to appear, then</li>
-<li>MODIFY the editable lines you just pasted in your document as needed: the caption, and the text of the Comments row (in <code>\def\WorkEffortComments{...}</code>, e.g. who funds the time NASA does not, with footnotes if you like).</li><br>
+<li>MODIFY the editable lines you just pasted in your document as needed: the caption, and the text of the Comments row (in <code>\def\WorkEffortComments{...}</code>, e.g. who funds the Not Funded effort, with footnotes if you like).</li><br>
 Refer to <b>Customizations</b> section below to add personal preferences in the gap between \input and \begin{NOTANONworkEffort} lines below.
 </ol>
 
@@ -73,11 +72,12 @@ Refer to <b>Customizations</b> section below to add personal preferences in the 
 \input{NOTANONworkEffort} % reset file parameters
 %\LandScapetrue               % [optional] turn the table sideways, on a page of its own
 %\def\WorkEffortAcrossPages{always} % [optional] auto (default): one page if it fits, else across pages; always; never
-\def\WorkEffortComments{}     % [optional] the text of the table's Comments row (e.g. who funds the time not paid by NASA)
+\def\WorkEffortComments{}     % [optional] the text of the table's Comments row (e.g. who funds the Not Funded effort)
 %\WorkEffortUnits{FTE}        % [optional] this table in FTE (or months); for all of them, put it in the preamble instead
 
 \begin{NOTANONworkEffort}
-\caption{Table of work effort, in \WorkEffortUnitWords\ per year. \emph{NASA Support}: the effort committed to this project that will be funded by this proposal. \emph{Total}: all the effort the team member will commit to this project, funded by this proposal or not. \emph{Other Funded Projects}: the effort committed to other currently funded projects (listed in Current and Pending Support).}
+\caption{Table of work effort, in \WorkEffortUnitWords\ per year. \emph{Funded} and \emph{Not Funded}: the effort committed to this project that is funded, or not funded, by this proposal; \emph{Total}: their sum.}
+% Consider referencing the section or table giving the detailed responsibilities, tied to tasks and science goals.
 \label{tab:NOTANONworkEffort}
 \end{NOTANONworkEffort}
 %:::::::::::::::::: end NOTANONworkEffort ::::::::::::::::::
@@ -134,9 +134,9 @@ The table is always as wide as the page's text. The month columns are all as wid
 \def\WorkEffortEvenYearColor{<mark>gray!38</mark>}  % Year 2, Year 4 ...
 \def\WorkEffortSumColor{<mark>white</mark>}         % the Sum columns
 \def\WorkEffortSumRowColor{<mark>white</mark>}      % the "Sum of work effort" row
-\def\NasaTotalLineColor{<mark>gray</mark>}          % the line between NASA Support and Total
+\def\TotalLineColor{<mark>gray</mark>}              % the line before each Total column
 </code></pre>
-NASA's template draws a dashed line between NASA Support and Total; here it is a thin gray line (a dashed line that fits each row would need a package that changes every table in your document).
+A thin gray line sets each Total apart from the two numbers it adds up (NASA's template uses a dashed line; a dashed line that fits each row would need a package that changes every table in your document).
 </td>
 </tr>
 
@@ -150,10 +150,9 @@ NASA's template draws a dashed line between NASA Support and Total; here it is a
 \def\SumLabel{<mark>\textbf{\textit{Sum}}</mark>}
 \def\SubheadFont{<mark>\scriptsize\itshape</mark>}       % the headings over the months
 \def\SmallSubheadFont{<mark>\tiny\itshape</mark>}        % the same, for a table too wide otherwise
-\def\ThisProjectLabel{<mark>This Project</mark>}
-\def\NasaSupportLabel{<mark>NASA Support</mark>}
+\def\FundedLabel{<mark>Funded</mark>}
+\def\NotFundedLabel{<mark>Not Funded</mark>}
 \def\TotalLabel{<mark>Total</mark>}
-\def\OtherFundedLabel{<mark>Other Funded Projects</mark>}
 </code></pre></td>
 </tr>
 

@@ -228,7 +228,7 @@
   },
   "\\MinRoleWidth": {
    "group": "Size and spacing",
-   "about": "The narrowest the Role column may get before the table is turned sideways (landscape) for more room."
+   "about": "The narrowest the Role column may get before the table is turned sideways (landscape) for more room; never narrower than the \"Sum of work effort:\" label it holds."
   },
   "\\MinNameWidth": {
    "group": "Size and spacing",
@@ -346,21 +346,17 @@
    "group": "Wording",
    "about": "Heading of the Sum columns."
   },
-  "\\ThisProjectLabel": {
+  "\\FundedLabel": {
    "group": "Wording",
-   "about": "The \"This Project\" sub-heading."
+   "about": "The \"Funded\" sub-heading."
   },
-  "\\NasaSupportLabel": {
+  "\\NotFundedLabel": {
    "group": "Wording",
-   "about": "The \"NASA Support\" sub-heading."
+   "about": "The \"Not Funded\" sub-heading."
   },
   "\\TotalLabel": {
    "group": "Wording",
    "about": "The \"Total\" sub-heading."
-  },
-  "\\OtherFundedLabel": {
-   "group": "Wording",
-   "about": "The \"Other Funded Projects\" sub-heading."
   },
   "\\SumRowLabel": {
    "group": "Wording",
@@ -442,9 +438,9 @@
    "group": "Colors",
    "about": "Shading of the \"Sum of work effort\" row."
   },
-  "\\NasaTotalLineColor": {
+  "\\TotalLineColor": {
    "group": "Colors",
-   "about": "Color of the line between NASA Support and Total (dashed in NASA's form)."
+   "about": "Color of the line before each Total column."
   },
   "\\TimelineVerticalLineColor": {
    "group": "Colors",
@@ -580,7 +576,7 @@
   },
   "\\SubheadFont": {
    "group": "Text style",
-   "about": "Size and style of the sub-headings (This Project, NASA Support, Total, Other Funded Projects)."
+   "about": "Size and style of the sub-headings (Funded, Not Funded, Total)."
   },
   "\\SmallSubheadFont": {
    "group": "Text style",
@@ -842,7 +838,7 @@
   }
  },
  "internal": [
-  "\\NasaTotalRule",
+  "\\TotalRule",
   "\\WorkEffortSumCell",
   "\\TeamSolid",
   "\\TeamOpen",
