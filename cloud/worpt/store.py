@@ -1063,38 +1063,70 @@ class Store:
             # then put the snapshot's rows back under their own numbers (a new one only if another row has the number)
             free = lambda tbl, rid: rid is not None and not db.execute(f'SELECT 1 FROM {tbl} WHERE id = ?', (rid,)).fetchone()
             own = lambda tbl, rid: rid if free(tbl, rid) else None
-            member_id, back = {}, []
-            for m in data['members']:                                       # people still on file, numbered as they are today
-                person = self.one(db, 'SELECT * FROM people WHERE id = ?', m['person_id'])
-                if person is None: continue
-                back.append(dict(m, last=person['last'], role=canonical_role(m['role']) if person['us'] else 'coll(0)'))
-            for m, role in numbered_roles(back):
-                member_id[m['id']] = self.insert_row(db, user, 'members', dict(
-                    id=own('members', m['id']), proposal_id=pid, person_id=m['person_id'], short_id=role_label(role), role=role, is_lead=int(m['is_lead']),
-                    fte_accuracy=m['fte_accuracy'], bio_summary=m['bio_summary'], task_summary=m['task_summary'], trips=m['trips'],
-                    other_months=m.get('other_months') or [], tag=m.get('tag') or '', targets=m.get('targets') or []), pid)['id']   # older snapshots have no tag or targets
-            item_id, pending = {}, [weeks_from_quarters(dict(i)) for i in data['items']]   # snapshots saved before weeks have quarters
-            while pending:                                                  # parents before their children
-                ready = [i for i in pending if i['parent_id'] is None or i['parent_id'] in item_id]
-                if not ready: break
-                for i in ready:
-                    item_id[i['id']] = self.insert_row(db, user, 'items', dict(
-                        id=own('items', i['id']), proposal_id=pid, parent_id=item_id.get(i['parent_id']), position=i['position'], title=i['title'],
-                        short_title=i.get('short_title', ''), description=i.get('description', ''),     # older snapshots have neither of these
-                        start_year=i['start_year'], start_week=i['start_week'], end_year=i['end_year'], end_week=i['end_week'],
-                        segments=i.get('segments', '')), pid)['id']
-                    pending.remove(i)
-            for a in data['assignments']:
-                if a['item_id'] not in item_id or (not a['is_team'] and a['member_id'] not in member_id): continue
-                self.insert_row(db, user, 'assignments', dict(
-                    id=own('assignments', a['id']), item_id=item_id[a['item_id']], member_id=None if a['is_team'] else member_id[a['member_id']],
-                    is_team=int(a['is_team']), is_lead=int(a['is_lead']), weeks=a['weeks'], unfunded=a['unfunded'], position=a['position'],
-                    fill=a.get('fill') or ''), pid)                                # older snapshots have no fill
-            for r in data['nonlabor']:
-                self.insert_row(db, user, 'nonlabor', dict(id=own('nonlabor', r['id']), proposal_id=pid, position=r['position'], item=r['item'],
-                                                           amounts=r['amounts']), pid)
+            self.put_rows(db, user, pid, data, own)
             self.log(db, user, pid, 'proposal_snapshot', snapshot_id, 'restore', None, {'snapshot_at': s['at'], 'name': s['name']})
             return {'restored': s['at'], 'name': s['name']}
+
+    def put_rows(self, db, user, pid, data, own=lambda tbl, rid: None):
+        """Put a plan's team, tasks, effort and budget (as export gives them) into work plan pid, one recorded row at a time.
+        own(table, old id): the number a row gets (None: a new one)."""
+        member_id, back = {}, []
+        for m in data['members']:                                       # people still on file, numbered as they are today
+            person = self.one(db, 'SELECT * FROM people WHERE id = ?', m['person_id'])
+            if person is None: continue
+            back.append(dict(m, last=person['last'], role=canonical_role(m['role']) if person['us'] else 'coll(0)'))
+        for m, role in numbered_roles(back):
+            member_id[m['id']] = self.insert_row(db, user, 'members', dict(
+                id=own('members', m['id']), proposal_id=pid, person_id=m['person_id'], short_id=role_label(role), role=role, is_lead=int(m['is_lead']),
+                fte_accuracy=m['fte_accuracy'], bio_summary=m['bio_summary'], task_summary=m['task_summary'], trips=m['trips'],
+                other_months=m.get('other_months') or [], tag=m.get('tag') or '', targets=m.get('targets') or []), pid)['id']   # older snapshots have no tag or targets
+        item_id, pending = {}, [weeks_from_quarters(dict(i)) for i in data['items']]   # snapshots saved before weeks have quarters
+        while pending:                                                  # parents before their children
+            ready = [i for i in pending if i['parent_id'] is None or i['parent_id'] in item_id]
+            if not ready: break
+            for i in ready:
+                item_id[i['id']] = self.insert_row(db, user, 'items', dict(
+                    id=own('items', i['id']), proposal_id=pid, parent_id=item_id.get(i['parent_id']), position=i['position'], title=i['title'],
+                    short_title=i.get('short_title', ''), description=i.get('description', ''),     # older snapshots have neither of these
+                    start_year=i['start_year'], start_week=i['start_week'], end_year=i['end_year'], end_week=i['end_week'],
+                    segments=i.get('segments', '')), pid)['id']
+                pending.remove(i)
+        for a in data['assignments']:
+            if a['item_id'] not in item_id or (not a['is_team'] and a['member_id'] not in member_id): continue
+            self.insert_row(db, user, 'assignments', dict(
+                id=own('assignments', a['id']), item_id=item_id[a['item_id']], member_id=None if a['is_team'] else member_id[a['member_id']],
+                is_team=int(a['is_team']), is_lead=int(a['is_lead']), weeks=a['weeks'], unfunded=a['unfunded'], position=a['position'],
+                fill=a.get('fill') or ''), pid)                                # older snapshots have no fill
+        for r in data['nonlabor']:
+            self.insert_row(db, user, 'nonlabor', dict(id=own('nonlabor', r['id']), proposal_id=pid, position=r['position'], item=r['item'],
+                                                       amounts=r['amounts']), pid)
+
+    def unmark_reviewed(self, user, proposal_id):
+        """Takes back "tables reviewed" (pressed by mistake, say): anyone on the team, as marking is."""
+        with self.connect() as db:
+            self.proposal(db, user, proposal_id)
+            db.execute('UPDATE proposals SET reviewed_change = NULL, reviewed_by = NULL, reviewed_at = NULL WHERE id = ?', (proposal_id,))
+            return dict(reviewed_change=None)
+
+    def copy_proposal(self, user, proposal_id, title):
+        """A new work plan with everything in this one: settings (macros too), team (roles, tags, targets, summaries, trips,
+        who may edit), tasks with their timelines, everyone's weeks (? boxes too) and the budget. Not its snapshots, Undo
+        steps, frozen state or "tables reviewed" mark. Anyone who can see the plan may copy it; whoever copies it is a full
+        editor of the copy (when on its team; admins may edit any plan)."""
+        title = (title or '').strip()
+        if not title: raise WorptError('The copy needs a title.', 'missing')
+        with self.connect() as db:
+            self.proposal(db, user, proposal_id)                            # may see it
+            data = self.export(db, proposal_id)
+            p, me = data['proposal'], self.person_for(db, user)
+            new = secrets.token_urlsafe(9)
+            self.insert_row(db, user, 'proposals', dict(id=new, title=title, program=p['program'], n_years=p['n_years'], rounding=p['rounding'],
+                                                        travel=p['travel'], macros=p.get('macros', ''), created_at=now(), created_by=user.email), new)
+            for m in data['members']:
+                if me and m['person_id'] == me['id']: m['is_lead'] = 1         # the one who copies may edit the copy
+            self.put_rows(db, user, new, data)
+            self.snapshot(db, user, new, 'named', f'Copied from "{p["title"]}"')
+            return self.one(db, 'SELECT * FROM proposals WHERE id = ?', new)
 
     # ------------------------------------------------ undo and redo
     def next_step(self, db, user, proposal_id, which):

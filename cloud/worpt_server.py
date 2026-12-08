@@ -198,6 +198,12 @@ def create_app(db_path=None, credential=None, read_credential=None):
     @app.post('/api/proposals/<pid>/tables-reviewed')
     def tables_reviewed(pid): return ok(**store.mark_reviewed(user(), pid))
 
+    @app.delete('/api/proposals/<pid>/tables-reviewed')
+    def tables_unreviewed(pid): return ok(**store.unmark_reviewed(user(), pid))
+
+    @app.post('/api/proposals/<pid>/copy')
+    def copy_proposal(pid): return ok(proposal=store.copy_proposal(user(), pid, body().get('title')))
+
     @app.post('/api/proposals/<pid>/nonlabor')
     def add_nonlabor(pid):
         b = body(); return ok(line=store.add_nonlabor(user(), pid, b.get('item', ''), b.get('amounts') or []))

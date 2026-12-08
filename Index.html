@@ -386,7 +386,7 @@ function showError(e) {
 }
 
 /** A change to the open proposal: the change and the proposal as it now stands come back together. */
-const WHILE_FROZEN = ['saveSnapshot', 'deleteSnapshot', 'updatePerson', 'createPerson', 'tablesReviewed'];   // not the plan itself
+const WHILE_FROZEN = ['saveSnapshot', 'deleteSnapshot', 'updatePerson', 'createPerson', 'tablesReviewed', 'tablesUnreviewed'];   // not the plan itself
 async function change(fn, ...args) {
   if (isFrozen() && !WHILE_FROZEN.includes(fn) && !(fn === 'updateProposal' && args[1] && 'frozen' in args[1]))
     throw { code: 'frozen', message: 'This work plan is frozen.' };
@@ -856,6 +856,7 @@ function reviewedNote() {
   const at = pr.reviewed_at ? dateWords(new Date(pr.reviewed_at)) : '';
   return '<div class="reviewed' + (cur ? ' cur' : '') + '">' + (cur ? '✓ Tables reviewed by ' + esc(who) + ', ' + esc(at) :
     (pr.reviewed_by ? 'Reviewed by ' + esc(who) + ', ' + esc(at) + '; <span class="changed">the plan has changed since</span>.' : 'Not yet reviewed.')) +
+    (cur ? ' <button type="button" class="btn" data-act="unmarkReviewed" title="Take back the mark (if it was pressed by mistake): the tables are then not reviewed.">Unmark</button>' : '') +
     (cur ? '' : ' <button type="button" class="btn primary" data-act="markReviewed" title="Say that you have looked over the tables as the plan is now. Any later change to the plan unmarks them.">Mark tables as reviewed</button>') + '</div>';
 }
 
@@ -902,7 +903,7 @@ async function toggleFreeze() {
   });
 }
 const FROZEN_OK = '[data-tab],[data-zoom],[data-teamview],[data-go],[data-open],[data-openitem],[data-table],[data-editperson],[data-delsnap],[data-freeze],' +
-  '[data-act="closeDetails"],[data-act="copyId"],[data-act="copyTable"],[data-act="toggleSteps"],[data-act="markReviewed"],[data-steptab],[data-act="saveSnapshot"],[data-act="newProposal"],#snap-name,#latex,.ttext *';   // table texts are for every work plan
+  '[data-act="closeDetails"],[data-act="copyId"],[data-act="copyTable"],[data-act="toggleSteps"],[data-act="markReviewed"],[data-act="unmarkReviewed"],[data-act="copyProposal"],#cp-title,[data-steptab],[data-act="saveSnapshot"],[data-act="newProposal"],#snap-name,#latex,.ttext *';   // table texts are for every work plan
 const TEXT_BOX = 'input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea';
 function frozenTarget(e) {                                      // a control that would change the frozen plan, or null
   if (!isFrozen() || !e.target.closest || e.target.closest('#modal')) return null;
@@ -1575,7 +1576,8 @@ function viewSettings() {
     '<p class="hint">Created ' + esc(when(p.created_at)) + ' by ' + esc(p.created_by) + '.</p>' +
     '<div class="row" style="align-items:center"><span>Work plan ID</span><code id="wp-id" style="font-family:var(--mono);padding:4px 8px;border:1px solid var(--border2);border-radius:5px">' + esc(p.id) + '</code>' +
     '<button type="button" title="Copy the work plan\'s ID, to paste into gooTeX." class="btn" data-act="copyId">Copy</button></div>' +
-    '<p class="hint" style="margin-top:0">gooTeX uses this ID to bring this work plan\'s tables into a document.</p></div>' +
+    '<p class="hint" style="margin-top:0">gooTeX uses this ID to bring this work plan\'s tables into a document.</p>' +
+    '<div class="row" style="align-items:center;margin-top:6px"><button type="button" class="btn" data-act="copyProposal" title="Make a new work plan with everything in this one, to change separately (for a resubmission, say).">Copy this work plan…</button></div></div>' +
     (can ? '<div class="card stack" style="flex:1 1 300px;border-color:#e8b4b4"><h2 class="h2">Delete this work plan</h2><p style="margin:0;line-height:1.5">Deletes the whole work plan for everyone (WorPT keeps a copy in its records). Type the title exactly to confirm.</p>' +
       '<input id="del-title" aria-label="Type the title to confirm" placeholder="' + esc(p.title) + '"><div><button type="button" title="Delete this work plan for everyone. You type its title to confirm." class="btn danger" data-act="deleteProposal">Delete work plan</button></div></div>' : '') + '</div>';
 }
@@ -1628,6 +1630,21 @@ const ACTIONS = {
     await change('updateProposal', S.pid, { version: S.P.proposal.version, macros: ($('#macros-edit') || {}).value || '' });
     toast('Macros saved.', true); loadTable(S.table, true);
   }),
+  unmarkReviewed: () => attempt(async () => { await change('tablesUnreviewed', S.pid); toast('Mark taken back: the tables are not reviewed.', true); }),
+  copyProposal: () => {
+    const p = S.P.proposal;
+    modal('<h2>Copy this work plan</h2><p style="line-height:1.5;margin-top:0">A new work plan with everything in this one: settings and macros, the team (roles, tags, targets, summaries, trips, who may edit), ' +
+      'the tasks and timelines, everyone\'s weeks and the budget. Not its snapshots, Undo steps, frozen state or tables-reviewed mark. The two are separate: changing one never changes the other.</p>' +
+      '<label class="f">Title of the copy<input id="cp-title" maxlength="300" value="' + esc('Copy of ' + p.title) + '"></label>' +
+      '<div class="actions"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="cp-go">Make the copy</button></div>', m => {
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelector('#cp-go').onclick = async () => {
+        try { const r = await api('copyProposal', S.pid, $('#cp-title').value); closeModal(); toast('Copied. This is the copy.', true); await loadMe(); openProposal(r.proposal.id); }
+        catch (e) { showError(e); }
+      };
+      const t = m.querySelector('#cp-title'); t.focus(); t.select();
+    });
+  },
   markReviewed: () => attempt(async () => { await change('tablesReviewed', S.pid); toast('Tables marked as reviewed.', true); }),
   newProposal, newPerson: async () => { const p = await editPerson(null); if (p && S.pid) { S.amPick = p.id; await loadPeople(); render(); } },   // made from the team: chosen, ready to add
   addCategory: () => addItem(null, ''),

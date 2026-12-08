@@ -14,7 +14,7 @@
  *   everyone else signs in with Google and types WORPT_ACCESS_CODE once (remembered until it changes)
  * Emails are compared ignoring capitals; separate them with commas.
  */
-const WORPT_CORE_LIBRARY_VERSION = 6;
+const WORPT_CORE_LIBRARY_VERSION = 7;
 const WORPT_REPO_RAW = 'https://raw.githubusercontent.com/pmarcum/WorPT/';
 
 function getCoreVersion() { return WORPT_CORE_LIBRARY_VERSION; }
@@ -184,6 +184,8 @@ const ROUTES = {
   deleteAssignment: (id)          => ['delete', '/api/assignments/' + _id_(id)],
   fill:             (pid)         => ['post', '/api/proposals/' + _id_(pid) + '/fill', {}],
   tablesReviewed:   (pid)         => ['post', '/api/proposals/' + _id_(pid) + '/tables-reviewed', {}],
+  tablesUnreviewed: (pid)         => ['delete', '/api/proposals/' + _id_(pid) + '/tables-reviewed'],
+  copyProposal:     (pid, title)  => ['post', '/api/proposals/' + _id_(pid) + '/copy', { title: title }],
   tableTexts:       ()            => ['get', '/api/table-texts'],
   setTableText:     (name, f, t)  => ['put', '/api/table-texts/' + _id_(name) + '/' + _id_(f), { text: t }],
   resetTableText:   (name, f)     => ['delete', '/api/table-texts/' + _id_(name) + '/' + _id_(f)],
