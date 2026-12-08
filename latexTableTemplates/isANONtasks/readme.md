@@ -54,7 +54,8 @@ Refer to <b>Customizations</b> section below to add personal preferences in the 
 \input{isANONtasks}  % reset file parameters
 
 \begin{isANONtasks}
-\caption{\textbf{Task Timeline:} Team member roles, rightmost column, are cross-referenced with corresponding names in the non-anonymized personnel and work effort table. {\color{red}[Describe the planned papers and other products, e.g. \textbf{Paper~1:} \ldots; \textbf{Paper~2:} \ldots]}}
+\caption{Tasks organized by category, with their start and finish given by proposal year and quarter. For each task, the responsible lead and the supporting expertise are given by team role.}
+% Consider mentioning another table or section describing the work effort involved, such as isANONfte.
 \label{tab:isANONtasks}
 \end{isANONtasks}
 %::::::::::::::::::: end isANONtasks ::::::::::::::::::::::

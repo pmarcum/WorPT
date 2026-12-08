@@ -34,9 +34,11 @@ textarea{width:100%;min-height:54px;resize:vertical}
 input:disabled,select:disabled,textarea:disabled{opacity:.6}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .btn{padding:7px 12px;min-height:34px;border-radius:5px;border:1px solid var(--border2);background:transparent;cursor:pointer;font-family:var(--mono);font-size:11px}
-.btn:hover{background:rgba(0,0,0,.04)}
+/* a button under the mouse: clearly marked (teal tint and border), so it is plain which one a click will press */
+.btn:hover{background:rgba(15,118,110,.12);border-color:var(--accent);color:var(--accent-dark)}
+.btn.danger:hover{background:#fdecec;border-color:var(--red);color:var(--red)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
-.btn.primary:hover{background:var(--accent-dark)}
+.btn.primary:hover{background:var(--accent-dark);border-color:var(--accent-dark);color:#fff}
 .btn.closer{font-size:13px;padding:8px 18px;min-height:38px}
 .btn.danger{border-color:#e8b4b4;color:var(--red)}
 .btn.icon{width:32px;min-height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;color:var(--muted)}
@@ -855,7 +857,7 @@ function reviewedNote() {
   const who = pr.reviewed_by && ((S.P.members.find(m => (m.email || '').toLowerCase() === pr.reviewed_by.toLowerCase()) || {}).first ? personName(S.P.members.find(m => (m.email || '').toLowerCase() === pr.reviewed_by.toLowerCase())) : pr.reviewed_by);
   const at = pr.reviewed_at ? dateWords(new Date(pr.reviewed_at)) : '';
   return '<div class="reviewed' + (cur ? ' cur' : '') + '">' + (cur ? '✓ Tables reviewed by ' + esc(who) + ', ' + esc(at) :
-    (pr.reviewed_by ? 'Reviewed by ' + esc(who) + ', ' + esc(at) + '; <span class="changed">the plan has changed since</span>.' : 'Not yet reviewed.')) +
+    (pr.reviewed_by ? 'Reviewed by ' + esc(who) + ', ' + esc(at) + '. <span class="changed">The plan has changed since then, so the tables need another look.</span>' : 'Not yet reviewed.')) +
     (cur ? ' <button type="button" class="btn" data-act="unmarkReviewed" title="Take back the mark (if it was pressed by mistake): the tables are then not reviewed.">Unmark</button>' : '') +
     (cur ? '' : ' <button type="button" class="btn primary" data-act="markReviewed" title="Say that you have looked over the tables as the plan is now. Any later change to the plan unmarks them.">Mark tables as reviewed</button>') + '</div>';
 }
@@ -1575,9 +1577,9 @@ function viewSettings() {
     '<option value="up"' + (p.rounding === 'up' ? ' selected' : '') + '>up</option></select></label></div>' +
     '<p class="hint">Created ' + esc(when(p.created_at)) + ' by ' + esc(p.created_by) + '.</p>' +
     '<div class="row" style="align-items:center"><span>Work plan ID</span><code id="wp-id" style="font-family:var(--mono);padding:4px 8px;border:1px solid var(--border2);border-radius:5px">' + esc(p.id) + '</code>' +
-    '<button type="button" title="Copy the work plan\'s ID, to paste into gooTeX." class="btn" data-act="copyId">Copy</button></div>' +
-    '<p class="hint" style="margin-top:0">gooTeX uses this ID to bring this work plan\'s tables into a document.</p>' +
-    '<div class="row" style="align-items:center;margin-top:6px"><button type="button" class="btn" data-act="copyProposal" title="Make a new work plan with everything in this one, to change separately (for a resubmission, say).">Copy this work plan…</button></div></div>' +
+    '<button type="button" title="Copy the work plan\'s ID, to paste into gooTeX." class="btn" data-act="copyId">Copy</button>' +
+    '<span class="hint" style="margin:0"><a href="https://github.com/pmarcum/gooTeX" target="_blank" rel="noopener" title="gooTeX: LaTeX documents written in Google Docs and compiled on the group\'s server (opens its GitHub page)">gooTeX uses this ID</a> to bring this work plan\'s tables into a document.</span></div>' +
+    '<div class="row" style="align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)"><button type="button" class="btn" data-act="copyProposal" title="Make a new work plan with everything in this one, to change separately (for a resubmission, say).">Copy this work plan…</button></div></div>' +
     (can ? '<div class="card stack" style="flex:1 1 300px;border-color:#e8b4b4"><h2 class="h2">Delete this work plan</h2><p style="margin:0;line-height:1.5">Deletes the whole work plan for everyone (WorPT keeps a copy in its records). Type the title exactly to confirm.</p>' +
       '<input id="del-title" aria-label="Type the title to confirm" placeholder="' + esc(p.title) + '"><div><button type="button" title="Delete this work plan for everyone. You type its title to confirm." class="btn danger" data-act="deleteProposal">Delete work plan</button></div></div>' : '') + '</div>';
 }
