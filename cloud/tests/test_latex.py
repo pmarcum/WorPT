@@ -148,11 +148,13 @@ def test_tables_compile_with_worpt_sty_alone(folder, cls, tmp_path):
         assert not outside, f'{cls}: tables run past the edge of the text: {outside[:8]}'
 
 
-@pytest.mark.parametrize('path', TEMPLATES, ids=[p.parent.name for p in TEMPLATES])
+MADE = [p for p in TEMPLATES if p.parent.name in TABLES]                  # (the templates the server makes tables from)
+
+
+@pytest.mark.parametrize('path', MADE, ids=[p.parent.name for p in MADE])
 def test_templates_leave_the_document_alone(path):
     """No column types of their own (they would replace the document's), no long tables inside floats."""
     s = path.read_text()
-    if path.parent.name not in TABLES: pytest.skip('not made by the server')
     assert '\\newcolumntype' not in s and 'longtable' not in s and 'TaskAddCounter' not in s
 
 
