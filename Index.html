@@ -244,6 +244,10 @@ pre.latex{background:var(--bg);border:1px solid var(--border);border-radius:6px;
 i.untitled{color:var(--muted)}
 .tlist .grp{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:16px 0 6px;padding:10px 10px 0;border-top:1px solid var(--border2)}
 .tlist .grp:first-child{border-top:0;margin-top:4px;padding-top:0}
+.checks li .btn.dismiss{margin-left:auto;min-height:24px;padding:2px 8px;font-size:10px;flex:none}
+details.dismissed{margin-top:8px;font-size:12px;color:var(--muted)}
+details.dismissed summary{cursor:pointer}
+details.dismissed .checks{opacity:.75;margin:6px 0}
 /* where in a proposal the tables below go: lighter and further in at each level */
 .tlist .grp.lv1,.tlist .grp.lv2,.tlist .grp.lv3,.tlist .grp.lv4{border-top:0;text-transform:none;letter-spacing:0;font-family:inherit;font-size:12px;margin:8px 0 2px;padding-top:0}
 .tlist .grp.lv1{padding-left:10px;color:var(--text);font-weight:700}
@@ -397,7 +401,7 @@ function showError(e) {
 }
 
 /** A change to the open proposal: the change and the proposal as it now stands come back together. */
-const WHILE_FROZEN = ['saveSnapshot', 'deleteSnapshot', 'updatePerson', 'createPerson', 'tablesReviewed', 'tablesUnreviewed'];   // not the plan itself
+const WHILE_FROZEN = ['saveSnapshot', 'deleteSnapshot', 'updatePerson', 'createPerson', 'tablesReviewed', 'tablesUnreviewed', 'dismissCheck', 'undismissChecks'];   // not the plan itself
 async function change(fn, ...args) {
   if (isFrozen() && !WHILE_FROZEN.includes(fn) && !(fn === 'updateProposal' && args[1] && 'frozen' in args[1]))
     throw { code: 'frozen', message: 'This work plan is frozen.' };
@@ -1126,6 +1130,7 @@ function viewPlan() {
   }).join('');
   return '<section class="card" aria-label="Schedule">' +
     '<p class="unitline"><b>Type WEEKS of effort</b> for the task\'s whole timeline into the boxes: not FTE, not hours, not percent. WorPT works out the FTE (shown in the FTE column).</p>' +
+    '<p class="hint" style="margin:0 0 6px">An <b>empty</b> box: the person is not on the task. <b>0</b>: on the task (named in the tables, as its lead or among its expertise) but with no weeks of effort.</p>' +
     '<div class="scroll' + (zoomed ? ' zoomed' : '') + '" id="plan-scroll" style="' + calBg(pxw) + '"><div style="min-width:' + minW + 'px">' + head +
     (rows || '<p class="muted" style="padding:14px 4px">No task categories yet. Start with a task category (a group of related tasks), then add tasks to it.</p>') + '</div></div>' +
     '<div class="row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)"><button type="button" title="Add a task category: a group of related tasks (lettered A, B, C…)." class="btn" data-act="addCategory">+ Task category</button>' +
@@ -1148,7 +1153,7 @@ function planIssues(nodes) {
   const add = (o, k, t) => { (o[k] = o[k] || []).includes(t) || o[k].push(t); if (lv === 'fix') out.fix.add((o === out.row ? 'r:' : o === out.cell ? 'c:' : 'p:') + k); };
   nodes.forEach(n => { byLabel[labelOf(n.item.id)] = n; });
   const leaves = nodes.filter(n => n.depth > 0 && !n.kids);
-  ((P.computed || {}).checks || []).forEach(k => {
+  ((P.computed || {}).checks || []).filter(k => !k.dismissed).forEach(k => {      // a dismissed warning marks nothing
     const n = byLabel[k.item]; lv = k.level;
     if (n) { const t = k.item + ': ' + k.message; add(out.row, n.item.id, t); if (k.person) add(out.cell, n.item.id + ':' + k.person, t); return; }
     const m = P.members.find(x => x.short_id === k.item); if (!m) return;
@@ -1297,16 +1302,30 @@ function viewRipple() {
   return '<div class="card"><div class="row" style="justify-content:space-between"><h2 class="h2">Effort per person (FTE)</h2>' +
     (P.members.length ? '<button type="button" class="btn" data-runfill="1" title="' + esc(boxes ? 'Choose the weeks of the ' + boxes + ' weeks box' + (boxes === 1 ? '' : 'es') + ' holding ? to meet the targets' : 'No weeks box holds ? yet') + '">Fill ? weeks' + (boxes ? ' (' + boxes + ')' : '') + '</button>' : '') + '</div>' +
     '<p class="hint" style="margin:0 0 8px">Each cell: total, with the unfunded part of it beside it. A year over 1.0 FTE is in red. Cells that just changed light up. The box under each year is that person\'s funded FTE target for the year, if any' + info(HELP.target) + '</p>' +
+    '<p class="hint" style="margin:0 0 8px"><b>Target:</b> the funded FTE you have money for, for that person in that year (usually from the budget). <b>Fill ? weeks</b> chooses the weeks of the boxes holding ? so each person\'s funded FTE meets their targets. Leave it empty for no target.</p>' +
     '<div class="scroll"><div class="rgrid" style="' + cols + '">' + head + rows + (P.members.length ? totals : '') + '</div></div>' +
     (P.members.length ? '' : '<p class="hint">No team members yet.</p>') + note + '</div>';
 }
 
 function viewChecks() {
-  const checks = S.P.computed.checks || [];
   const memberLabel = id => { const m = S.P.members.find(x => x.short_id === id); return m ? personName(m) : id; };
+  const all = S.P.computed.checks || [], checks = all.filter(k => !k.dismissed);
   return '<div class="card"><h2 class="h2">Checks (' + checks.length + ')</h2>' +
-    (checks.length ? '<ul class="checks">' + checks.map(k => '<li><span class="where ' + esc(k.level) + '">' + esc(/^[A-Z]+[0-9.]*$/.test(k.item) ? k.item : memberLabel(k.item)) + '</span><span>' + esc(k.message) + '</span></li>').join('') + '</ul>'
-      : '<p style="margin:0;color:var(--accent3)">Nothing needs attention.</p>') + '</div>';
+    (checks.length ? checkList(checks, it => /^[A-Z]+[0-9.]*$/.test(it) ? it : memberLabel(it)) : '<p style="margin:0;color:var(--accent3)">Nothing needs attention.</p>') +
+    dismissedList(all, it => /^[A-Z]+[0-9.]*$/.test(it) ? it : memberLabel(it)) + '</div>';
+}
+/** A list of checks; an amber one with a key has a Dismiss button (for everyone on the work plan). */
+function checkList(list, where, style) {
+  return '<ul class="checks"' + (style ? ' style="' + style + '"' : '') + '>' + list.map(k => '<li><span class="where ' + esc(k.level) + '">' + esc(where(k.item)) + '</span><span>' + esc(k.message) + '</span>' +
+    (k.key ? '<button type="button" class="btn dismiss" data-dismiss="' + esc(k.key) + '" title="Dismiss this warning, for everyone on this work plan. It comes back if the number or text it is about changes.">Dismiss</button>' : '') + '</li>').join('') + '</ul>';
+}
+/** The dismissed warnings, folded away: who dismissed each, a button to bring each back, and one for all. */
+function dismissedList(all, where) {
+  const gone = all.filter(k => k.dismissed);
+  if (!gone.length) return '';
+  return '<details class="dismissed"><summary>Dismissed (' + gone.length + ')</summary><ul class="checks">' + gone.map(k => '<li><span class="where warn">' + esc(where(k.item)) + '</span><span>' + esc(k.message) +
+    ' <span class="sub">dismissed by ' + esc(k.dismissed.by) + ', ' + esc(when(k.dismissed.at)) + '</span></span><button type="button" class="btn dismiss" data-undismiss="' + esc(k.key) + '" title="Show this warning again.">Bring back</button></li>').join('') +
+    '</ul><button type="button" class="btn" data-undismiss="*" title="Show every dismissed warning again.">Bring all back</button></details>';
 }
 
 // ── team ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1426,7 +1445,7 @@ function viewTables() {
   const right = !S.table ? '<p class="muted">Choose a table to see it and its LaTeX.</p>' : !out ? '<p class="muted">Making the table and its preview…</p>' :
     '<div class="row" style="margin-bottom:8px"><b>' + esc(TABLE_NAMES[S.table][0]) + '</b><span class="sub">' + esc(S.table) + (S.table === 'worpt' ? '.sty' : '.tex') + '</span><button type="button" title="Copy this table\'s LaTeX to paste by hand. gooTeX fetches the tables by itself." class="btn primary" style="margin-left:auto" data-act="copyTable">Copy LaTeX</button></div>' +
     (here && S.texts ? viewText(here, 'description') + (here.caption != null ? viewText(here, 'caption') : '') : '') +
-    (out.checks && out.checks.length ? '<ul class="checks" style="margin-bottom:8px">' + out.checks.map(k => '<li><span class="where ' + esc(k.level) + '">' + esc(k.item) + '</span><span>' + esc(k.message) + '</span></li>').join('') + '</ul>' : '') +
+    (out.checks && out.checks.some(k => !k.dismissed) ? checkList(out.checks.filter(k => !k.dismissed), it => it, 'margin-bottom:8px') : '') + dismissedList(out.checks || [], it => it) +
     viewTableSettings(out) + viewMacros(out) + viewPreview(out) + '<pre class="latex" id="latex">' + esc(out.latex) + '</pre>';
   return '<div class="cols"><div class="card tlist" style="flex:1 1 240px;max-width:320px">' + reviewedNote() + list + '<p class="hint">These are the tables gooTeX will pull in, and worpt.sty, which each document loads once (last in its preamble).</p></div>' +
     '<div class="card" style="flex:3 1 520px;min-width:0">' + right + '</div></div>';
@@ -1808,8 +1827,9 @@ function wire() {
     tl.onpointermove = ev => DRAG ? moveDrag(ev) : hoverBar(ev, tl);
     tl.onpointerup = tl.onpointercancel = endDrag;
   });
-  // a weeks cell: typing a number assigns the person (the first person on a task becomes its task lead); emptying it, or 0, takes them off
-  // (unless they have unfunded weeks there: then only their funded weeks become 0)
+  // a weeks cell: typing a number assigns the person (the first person on a task becomes its task lead), 0 included: 0 keeps them
+  // on the task, named in the tables, with no weeks; emptying the box takes them off (unless they have unfunded weeks there:
+  // then only their funded weeks become 0)
   // ? or ?5-10 leaves the weeks to Fill; a box Fill chose shows its weeks (in amber) and shows the ? again when clicked in
   app.querySelectorAll('input[data-cell]').forEach(el => {
     el.onfocus = () => { if (el.dataset.fill && el.value === el.dataset.shown) { el.value = el.dataset.fill; el.select(); } };
@@ -1823,11 +1843,16 @@ function wire() {
       if (a) return change('updateAssignment', a.id, { version: a.version, fill: ent.fill });
       return change('addAssignment', iid, { member_id: mid, fill: ent.fill, is_lead: !S.P.assignments.some(x => x.item_id === iid && x.is_lead) });
     }
-    const v = ent.weeks;
-    if (a && (v > 0 || +a.unfunded > 0)) return change('updateAssignment', a.id, { version: a.version, weeks: v });
+    const v = ent.weeks, empty = !el.value.trim();
+    if (a && (!empty || +a.unfunded > 0)) return change('updateAssignment', a.id, { version: a.version, weeks: empty ? 0 : v });
     if (a) return change('deleteAssignment', a.id);
-    if (v > 0) return change('addAssignment', iid, { member_id: mid, weeks: v, is_lead: !S.P.assignments.some(x => x.item_id === iid && x.is_lead) });
+    if (!empty) return change('addAssignment', iid, { member_id: mid, weeks: v, is_lead: !S.P.assignments.some(x => x.item_id === iid && x.is_lead) });
   }));
+  // dismissing an amber warning, or bringing it back (for everyone on the work plan); the open table's checks are fetched again
+  const afterChecks = () => { if (S.tab === 'tables' && S.table) loadTable(S.table); };
+  app.querySelectorAll('[data-dismiss]').forEach(b => b.onclick = () => attempt(async () => { await change('dismissCheck', S.pid, b.dataset.dismiss); afterChecks(); }));
+  app.querySelectorAll('[data-undismiss]').forEach(b => b.onclick = () => attempt(async () => {
+    await change('undismissChecks', S.pid, b.dataset.undismiss === '*' ? null : [b.dataset.undismiss]); afterChecks(); }));
   app.querySelectorAll('[data-star]').forEach(b => b.onclick = () => attempt(() => {
     const a = S.P.assignments.find(x => x.id === +b.dataset.star);
     return change('updateAssignment', a.id, { version: a.version, is_lead: true });

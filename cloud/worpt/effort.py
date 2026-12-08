@@ -108,6 +108,8 @@ class Check:
     message: str
     person: str = None   # the member id the check is about, when it is about one person
     weeks: list = None   # the stretches of weeks it is about, [first, last] counted from 0 over the project
+    kind: str = None     # set on the amber warnings that may be dismissed (e.g. "fraction"); the rest stay until fixed
+    about: str = None    # what a dismissable warning is about (e.g. "weeks=0.75"): if it changes, the warning comes back
 
 
 def from_total(weeks, unfunded, collaborator):
@@ -153,7 +155,7 @@ def compute(members, goals, n_years, weeks_per_fte=52, rounding='nearest'):
     tree = label_tree(goals)
     leaves = [(lab, it) for lab, d, it, _ in tree if d > 0 and not it.children]
     for lab, d, it, _ in tree:
-        if not (it.title or '').strip(): checks.append(Check('warn', lab, 'has no title'))
+        if not (it.title or '').strip(): checks.append(Check('warn', lab, 'has no title', kind='untitled'))
         if it.children and it.assignments:
             checks.append(Check('fix', lab, 'has subtasks and its own effort; move its effort into a subtask (not counted until then)'))
         if d == 0 and not it.children:
@@ -179,8 +181,8 @@ def compute(members, goals, n_years, weeks_per_fte=52, rounding='nearest'):
             # under a week typed in a box: perhaps an FTE typed by mistake (a warning; small numbers of weeks are allowed)
             for x, what in ((a.weeks, 'weeks'), (a.unfunded, 'unfunded weeks')):
                 if 0 < x < 1 and not (a.filled and what == 'weeks'):
-                    checks.append(Check('warn', lab, f'{a.person} has {x:g} {what}? These boxes take weeks, not FTE: {x:g} FTE for a year '
-                                                     f'is about {x * WEEKS_PER_YEAR:.0f} weeks', a.person))
+                    checks.append(Check('warn', lab, f'{a.person} has {x:g} {what}. Verify the units (e.g., weeks and not FTE).', a.person,
+                                        kind='fraction', about=f'{what}={x:g}'))
             if a.person.lower() == TEAM:
                 who = [pidx[p] for p in ids if p not in named]
             elif a.person in pidx:

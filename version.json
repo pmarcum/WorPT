@@ -1,6 +1,6 @@
 {
-  "worpt_core_library_version": 7,
-  "worpt_core_library_notes": "Core 7 adds copying a work plan (Settings tab) and taking back the tables-reviewed mark.",
+  "worpt_core_library_version": 8,
+  "worpt_core_library_notes": "Core 8 adds dismissing amber warnings (for everyone on the work plan) and bringing them back.",
   "worpt_dashboard_webapp_version": 2,
   "worpt_dashboard_webapp_notes": "Dashboard 2 shows the WorPT icon on the browser tab."
 }

@@ -75,6 +75,21 @@ def create_app(db_path=None, credential=None, read_credential=None):
         log.exception('Unexpected error on %s %s', request.method, request.path)
         return refuse('WorPT hit an unexpected problem; nothing was changed. Details are in the server log.', 'internal')
 
+    def check_dicts(pid, prop, node_ids, checks):
+        """Checks as the dashboard and gooTeX get them. A dismissable one (an amber warning with a kind) gets a key: its
+        kind, the item (by its id, so the key outlasts renumbering), the person and what it is about; with dismissed (by,
+        at) when someone on the work plan has dismissed it."""
+        item_of = {lab: node_ids[id(it)] for lab, _, it, _ in label_tree(prop.goals)}
+        gone = store.dismissed_checks(pid)
+        out = []
+        for c in checks:
+            d = dict(level=c.level, item=c.item, message=c.message, **{k: getattr(c, k) for k in ('person', 'weeks') if getattr(c, k) is not None})
+            if c.level == 'warn' and c.kind:
+                d['key'] = '|'.join(str(x) for x in (c.kind, item_of.get(c.item, c.item), c.person or '', c.about or ''))
+                if d['key'] in gone: d['dismissed'] = gone[d['key']]
+            out.append(d)
+        return out
+
     def computed(pid, data):
         prop, node_ids = store.model(pid, data)
         r = compute(prop.members, prop.goals, prop.n_years, prop.weeks_per_fte, prop.rounding)
@@ -88,8 +103,7 @@ def create_app(db_path=None, credential=None, read_credential=None):
             project_total=r['project_total'].tolist(), travel=travel_summary(prop),
             summary_starts={member_of[s]: v for s, v in summary_starts(prop).items()},   # [named start, anonymous label]
             papers={node_ids[id(f['item'])]: [f['n'], f['year'], f['quarter']] for f in papers},   # WorPT's number and finish quarter
-            checks=[dict(level=c.level, item=c.item, message=c.message, **{k: getattr(c, k) for k in ('person', 'weeks') if getattr(c, k) is not None})
-                    for c in r['checks'] + paper_checks])   # with the planned papers' (Paper: titles)
+            checks=check_dicts(pid, prop, node_ids, r['checks'] + paper_checks))   # with the planned papers' (Paper: titles)
 
     # ------------------------------------------------ routes
     @app.get('/health')
@@ -201,6 +215,14 @@ def create_app(db_path=None, credential=None, read_credential=None):
     @app.delete('/api/proposals/<pid>/tables-reviewed')
     def tables_unreviewed(pid): return ok(**store.unmark_reviewed(user(), pid))
 
+    @app.post('/api/proposals/<pid>/dismissed-checks')
+    def dismiss_check(pid): return ok(**store.dismiss_check(user(), pid, body().get('key')))
+
+    @app.post('/api/proposals/<pid>/dismissed-checks/remove')
+    def undismiss_checks(pid):
+        keys = body().get('keys')
+        return ok(**store.undismiss_checks(user(), pid, None if keys is None else list(keys)))
+
     @app.post('/api/proposals/<pid>/copy')
     def copy_proposal(pid): return ok(proposal=store.copy_proposal(user(), pid, body().get('title')))
 
@@ -222,7 +244,8 @@ def create_app(db_path=None, credential=None, read_credential=None):
         if data['proposal'] is None: raise WorptError('That work plan does not exist.', 'not_found')
         return data
 
-    checks_of = lambda out: [dict(level=c.level, item=c.item, message=c.message) for c in out['_checks']]
+    def checks_of(pid, model, out): return [{k: v for k, v in d.items() if k in ('level', 'item', 'message', 'key', 'dismissed')}
+                                            for d in check_dicts(pid, *model, out['_checks'])]
 
     @app.get('/api/proposals/<pid>/tables')
     def table_names(pid):
@@ -231,7 +254,8 @@ def create_app(db_path=None, credential=None, read_credential=None):
         data = work_plan(pid)
         if str(request.args.get('files', '')).lower() not in ('1', 'true', 'yes'):
             return ok(tables=list(TABLES), style='worpt')        # /tables/worpt is worpt.sty
-        out = build(store.model(pid, data)[0])
+        model = store.model(pid, data)
+        out = build(model[0])
         files = {f'{n}.tex': out[n] for n in TABLES}
         files['worpt.sty'] = style()
         texts = store.table_texts()['tables']                    # in the order the list is shown, with admins' edits
@@ -244,7 +268,7 @@ def create_app(db_path=None, credential=None, read_credential=None):
                                           + [('settings', json.dumps(settings, sort_keys=True))]).encode()).hexdigest()
         # in the list's order (gooTeX shows the blocks as they come), so not through jsonify, which sorts keys
         return app.response_class(json.dumps(dict(status='ok', work_plan=dict(id=pid, title=data['proposal']['title']), files=files, blocks=blocks,
-                                                  descriptions=descriptions, groups=groups, places=places, settings=settings, digest=digest, checks=checks_of(out))),
+                                                  descriptions=descriptions, groups=groups, places=places, settings=settings, digest=digest, checks=checks_of(pid, model, out))),
                                    mimetype='application/json')
 
     @app.get('/api/proposals/<pid>/tables/<name>')
@@ -253,12 +277,13 @@ def create_app(db_path=None, credential=None, read_credential=None):
             return refuse(f'There is no table called "{name}". Tables: {", ".join(TABLES)}; and worpt (worpt.sty).', 'unknown_table')
         data = work_plan(pid)
         if name == 'worpt': return ok(name=name, latex=style(), block=paste_in(name), checks=[], settings=table_settings()['worpt'])
-        out = build(store.model(pid, data)[0], [name])
+        model = store.model(pid, data)
+        out = build(model[0], [name])
         block = paste_in(name, next(t['caption'] for t in store.table_texts()['tables'] if t['name'] == name))
         # the dashboard (full key) always gets a picture of the table too; gooTeX (read-only key) when it asks, with ?preview=1
         want = key() == 'full' or str(request.args.get('preview', '')).lower() in ('1', 'true', 'yes')
         extra = dict(preview=preview.render(name, out[name], block, data['proposal'].get('macros', ''))) if want else {}
-        return ok(name=name, latex=out[name], block=block, checks=checks_of(out), settings=table_settings()[name], **extra)
+        return ok(name=name, latex=out[name], block=block, checks=checks_of(pid, model, out), settings=table_settings()[name], **extra)
 
     @app.get('/api/table-texts')
     def table_texts(): user(); return ok(**store.table_texts())

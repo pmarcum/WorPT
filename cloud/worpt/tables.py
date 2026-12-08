@@ -356,13 +356,14 @@ def _summary_checks(c, anonymous):
             pre = re.escape(q['m'].prefix.strip())
             rest = re.sub(r'\A(?:' + TITLES + (r'|' + pre + r'[\s~]+' if pre else '') + ')', '', text)
             if any(re.match(re.escape(f) + r'(?!\w)', rest) for f in _name_forms(q['m'])):
-                c['r']['checks'].append(Check('warn', pid, 'team summary starts with their name, which the table already puts in front of it', pid))
+                c['r']['checks'].append(Check('warn', pid, 'team summary starts with their name, which the table already puts in front of it', pid, kind='summary-name'))
             continue
         anon = anonymize(text, pid, c['anon_people'])
         left = [f for m, _ in c['anon_people'].values() for f in (m.first, m.last) if f and re.search(r'(?<![\\\w])' + re.escape(f) + r'(?!\w)', anon)]
         left += [m.institution for m, _ in c['anon_people'].values() if m.institution.strip() and m.institution.strip().lower() in anon.lower()]
         if left:
-            c['r']['checks'].append(Check('warn', pid, 'anonymous team summary still names ' + ', '.join(f'"{x}"' for x in dict.fromkeys(left)), pid))
+            names = ', '.join(f'"{x}"' for x in dict.fromkeys(left))
+            c['r']['checks'].append(Check('warn', pid, 'anonymous team summary still names ' + names, pid, kind='summary-names', about=names))
 
 
 def team_summaries_anonymous(c):
@@ -850,8 +851,8 @@ def planned_papers(goals):
         if not m: continue
         end = finish(it)
         yq = (end[0], (end[1] - 1) // WEEKS_PER_QUARTER + 1) if end else None
-        if not m.group(1): checks.append(Check('warn', lab, 'is titled "Paper:" with nothing after it, so the paper has no title'))
-        if not yq: checks.append(Check('warn', lab, 'is a paper with no timeline, so it is listed last in the planned papers, with no finish date'))
+        if not m.group(1): checks.append(Check('warn', lab, 'is titled "Paper:" with nothing after it, so the paper has no title', kind='paper-untitled'))
+        if not yq: checks.append(Check('warn', lab, 'is a paper with no timeline, so it is listed last in the planned papers, with no finish date', kind='paper-undated'))
         found.append(((yq is None, yq or (0, 0), order), dict(title=m.group(1), label=lab, description=(it.description or '').strip(),
                                                               year=yq[0] if yq else None, quarter=yq[1] if yq else None, item=it)))
     papers = [dict(n=k + 1, **f) for k, (_, f) in enumerate(sorted(found, key=lambda f: f[0]))]

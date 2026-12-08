@@ -1213,3 +1213,35 @@ def test_planned_papers_numbers_and_problems_reach_the_dashboard_and_gootex(team
     assert '\\WorPTpaper{1}{1}{3}{Halos}{}' in out['files']['isANONpapers.tex']
     assert '\\WorPTpaper{2}{}{}{Deep imaging}{Halos \\& tails\n\nwith \\RST.}' in out['files']['isANONpapers.tex'] and 'isANONpapers' in out['blocks']
     assert {c['message'] for c in out['checks'] if 'paper' in c['message'].lower()} == said
+
+
+# ------------------------------------------------ dismissing amber warnings
+def test_amber_warnings_can_be_dismissed_for_everyone_on_the_work_plan(team):
+    """An amber warning such as a fraction of a week gets a key; anyone on the work plan may dismiss it, for everyone, and
+    it says who did. It comes back if what it is about changes (0.5 weeks becomes 0.75), and the same warning stays
+    dismissed if it returns to 0.5. Red checks have no key and stay until fixed. Dismissing is not a change to the plan
+    (no undo step) and works on a frozen plan; bringing them back works one by one or all at once."""
+    ann, bob, cat, pid = team['ann'], team['bob'], team['cat'], team['pid']
+    task = timed(ann, team['task'])
+    a = ann.ok('post', f"/api/items/{task['id']}/assignments", dict(member_id=team['bob_m']['id'], weeks=0.5, is_lead=True))['assignment']
+    checks = lambda who=ann: who.ok('get', f'/api/proposals/{pid}')['computed']['checks']
+    frac = lambda who=ann: next(c for c in checks(who) if 'Verify the units' in c['message'])
+    k = frac()
+    assert k['message'] == 'co-I 1 has 0.5 weeks. Verify the units (e.g., weeks and not FTE).' and k['key'] and 'dismissed' not in k
+    assert all('key' not in c for c in checks() if c['level'] == 'fix')
+    before = you(ann, pid)['undo']
+    cat.no('post', f'/api/proposals/{pid}/dismissed-checks', dict(key=k['key']), code='not_found')      # not on the team
+    bob.no('post', f'/api/proposals/{pid}/dismissed-checks', dict(key=' '), code='invalid')
+    bob.ok('post', f'/api/proposals/{pid}/dismissed-checks', dict(key=k['key']))
+    assert frac(ann)['dismissed']['by'] == 'Bob Bobson' and you(ann, pid)['undo'] == before
+    a = ann.ok('patch', f"/api/assignments/{a['id']}", dict(version=a['version'], weeks=0.75))['assignment']
+    assert 'dismissed' not in frac()                                                     # a new number: back again
+    a = ann.ok('patch', f"/api/assignments/{a['id']}", dict(version=a['version'], weeks=0.5))['assignment']
+    assert frac()['dismissed']
+    ann.ok('post', f'/api/proposals/{pid}/dismissed-checks/remove', dict(keys=[k['key']]))
+    assert 'dismissed' not in frac()
+    ann.ok('patch', f'/api/proposals/{pid}', dict(version=ann.ok('get', f'/api/proposals/{pid}')['proposal']['version'], frozen=True))
+    bob.ok('post', f'/api/proposals/{pid}/dismissed-checks', dict(key=k['key']))         # frozen: still allowed
+    assert frac()['dismissed']
+    bob.ok('post', f'/api/proposals/{pid}/dismissed-checks/remove', {})                  # all of them
+    assert 'dismissed' not in frac()

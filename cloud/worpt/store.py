@@ -73,6 +73,10 @@ CREATE TABLE IF NOT EXISTS upgrades (name TEXT PRIMARY KEY, done_at TEXT NOT NUL
 -- latexTableTemplates (original: the one the edit replaced, to tell when it has changed since)
 CREATE TABLE IF NOT EXISTS table_texts (name TEXT NOT NULL, field TEXT NOT NULL, text TEXT NOT NULL, original TEXT NOT NULL,
   by_email TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (name, field));
+-- amber warnings someone on the work plan has dismissed, for everyone on it; the key names the warning and what it is
+-- about (e.g. the weeks typed), so the warning comes back if that changes
+CREATE TABLE IF NOT EXISTS dismissed_checks (proposal_id TEXT NOT NULL, key TEXT NOT NULL, by_email TEXT NOT NULL, at TEXT NOT NULL,
+  PRIMARY KEY (proposal_id, key));
 """
 LEVELS = ('goal', 'task', 'subtask')
 TRAVEL_DEFAULT = dict(airfare=[0, 0, 0], perdiem=[0, 0, 0], conference=[0, 0, 0], ground=[0, 0, 0], days=[0, 0])
@@ -497,6 +501,30 @@ class Store:
             db.execute('UPDATE proposals SET reviewed_change = ?, reviewed_by = ?, reviewed_at = ? WHERE id = ?',
                        (self.last_change(db, proposal_id), user.email, now(), proposal_id))
             return dict(reviewed_change=self.last_change(db, proposal_id), reviewed_by=user.email)
+
+    def dismissed_checks(self, proposal_id):
+        """The work plan's dismissed warnings: {key: dict(by=name or email, at=when)}."""
+        with self.connect() as db:
+            rows = self.all(db, 'SELECT d.key, d.at, d.by_email, p.first, p.last FROM dismissed_checks d '
+                                'LEFT JOIN people p ON p.email = d.by_email WHERE d.proposal_id = ?', proposal_id)
+        return {r['key']: dict(by=f"{r['first'] or ''} {r['last'] or ''}".strip() or r['by_email'], at=r['at']) for r in rows}
+
+    def dismiss_check(self, user, proposal_id, key):
+        """Anyone on the team dismisses an amber warning, for everyone on the work plan. Not a change to the plan (no undo
+        step; a frozen plan's warnings can be dismissed too)."""
+        if not isinstance(key, str) or not key.strip() or len(key) > 1000: raise WorptError('Which warning? It has no key.', 'invalid')
+        with self.connect() as db:
+            self.proposal(db, user, proposal_id)
+            db.execute('INSERT OR REPLACE INTO dismissed_checks (proposal_id, key, by_email, at) VALUES (?, ?, ?, ?)', (proposal_id, key, user.email, now()))
+        return dict(key=key)
+
+    def undismiss_checks(self, user, proposal_id, keys):
+        """Brings dismissed warnings back: those keys, or every one when keys is None."""
+        with self.connect() as db:
+            self.proposal(db, user, proposal_id)
+            if keys is None: db.execute('DELETE FROM dismissed_checks WHERE proposal_id = ?', (proposal_id,))
+            else: db.executemany('DELETE FROM dismissed_checks WHERE proposal_id = ? AND key = ?', [(proposal_id, str(k)) for k in keys])
+        return dict(keys=keys)
 
     def changed(self, user, proposal_id):
         """The number of the proposal's newest recorded change: the dashboard reloads only when it grows."""
