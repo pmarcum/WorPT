@@ -16,7 +16,7 @@ import hashlib, hmac, json, logging, os, pathlib, sys
 from flask import Flask, jsonify, request
 from worpt.store import Store, User, WorptError
 from worpt.effort import compute, label_tree
-from worpt.tables import build, paste_in, planned_papers, style, summary_starts, travel_summary, TABLES
+from worpt.tables import build, paste_in, planned_papers, style, summary_starts, table_settings, travel_summary, TABLES
 from worpt.about import about
 from worpt import preview
 
@@ -231,24 +231,27 @@ def create_app(db_path=None, credential=None, read_credential=None):
         texts = store.table_texts()['tables']                    # in the order the list is shown, with admins' edits
         blocks = {t['name']: paste_in(t['name'], t['caption']) for t in texts}
         descriptions, groups = {t['name']: t['description'] for t in texts}, {t['name']: t['group'] for t in texts}
+        guide = table_settings(); settings = {t["name"]: guide[t["name"]] for t in texts}   # the settings guide, in the list's order
         digest = hashlib.sha256('\0'.join(f'{k}\0{v}' for k, v in sorted(files.items()) + sorted(('block:' + k, v) for k, v in blocks.items())
-                                          + [('text:' + t['name'], t['group'] + '\0' + t['description']) for t in texts]).encode()).hexdigest()
+                                          + [('text:' + t['name'], t['group'] + '\0' + t['description']) for t in texts]
+                                          + [('settings', json.dumps(settings, sort_keys=True))]).encode()).hexdigest()
         # in the list's order (gooTeX shows the blocks as they come), so not through jsonify, which sorts keys
         return app.response_class(json.dumps(dict(status='ok', work_plan=dict(id=pid, title=data['proposal']['title']), files=files, blocks=blocks,
-                                                  descriptions=descriptions, groups=groups, digest=digest, checks=checks_of(out))), mimetype='application/json')
+                                                  descriptions=descriptions, groups=groups, settings=settings, digest=digest, checks=checks_of(out))),
+                                   mimetype='application/json')
 
     @app.get('/api/proposals/<pid>/tables/<name>')
     def table(pid, name):
         if name not in TABLES + ('worpt',):
             return refuse(f'There is no table called "{name}". Tables: {", ".join(TABLES)}; and worpt (worpt.sty).', 'unknown_table')
         data = work_plan(pid)
-        if name == 'worpt': return ok(name=name, latex=style(), block=paste_in(name), checks=[])
+        if name == 'worpt': return ok(name=name, latex=style(), block=paste_in(name), checks=[], settings=table_settings()['worpt'])
         out = build(store.model(pid, data)[0], [name])
         block = paste_in(name, next(t['caption'] for t in store.table_texts()['tables'] if t['name'] == name))
         # the dashboard (full key) always gets a picture of the table too; gooTeX (read-only key) when it asks, with ?preview=1
         want = key() == 'full' or str(request.args.get('preview', '')).lower() in ('1', 'true', 'yes')
         extra = dict(preview=preview.render(name, out[name], block, data['proposal'].get('macros', ''))) if want else {}
-        return ok(name=name, latex=out[name], block=block, checks=checks_of(out), **extra)
+        return ok(name=name, latex=out[name], block=block, checks=checks_of(out), settings=table_settings()[name], **extra)
 
     @app.get('/api/table-texts')
     def table_texts(): user(); return ok(**store.table_texts())

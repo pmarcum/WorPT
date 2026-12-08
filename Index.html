@@ -247,7 +247,11 @@ i.untitled{color:var(--muted)}
 .ttext textarea{width:100%;min-height:70px;margin-top:6px;font-family:var(--mono);font-size:12px}
 .ttext .note{font-size:11px;color:var(--muted);margin-top:4px}
 .ttext .changed{color:var(--accent2)}
-.ttext.macros summary{cursor:pointer}
+.ttext.macros summary,.ttext.settings summary{cursor:pointer}
+.ttext.settings .sgrp{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:12px 0 4px}
+.ttext.settings .setting{padding:6px 0;border-top:1px solid var(--line)}
+.ttext.settings .sname{font-size:12px;color:var(--text)}
+.ttext.settings .setting .btn{margin-left:auto;padding:2px 10px;min-height:0;font-size:11px}
 .ttext.macros textarea{min-height:110px}
 /* modal and toast */
 #modal{position:fixed;inset:0;background:rgba(40,35,25,.45);display:flex;align-items:flex-start;justify-content:center;padding:8vh 16px;z-index:50;overflow:auto}
@@ -1403,7 +1407,7 @@ function viewTables() {
     '<div class="row" style="margin-bottom:8px"><b>' + esc(TABLE_NAMES[S.table][0]) + '</b><span class="sub">' + esc(S.table) + (S.table === 'worpt' ? '.sty' : '.tex') + '</span><button type="button" title="Copy this table\'s LaTeX to paste by hand. gooTeX fetches the tables by itself." class="btn primary" style="margin-left:auto" data-act="copyTable">Copy LaTeX</button></div>' +
     (here && S.texts ? viewText(here, 'description') + (here.caption != null ? viewText(here, 'caption') : '') : '') +
     (out.checks && out.checks.length ? '<ul class="checks" style="margin-bottom:8px">' + out.checks.map(k => '<li><span class="where ' + esc(k.level) + '">' + esc(k.item) + '</span><span>' + esc(k.message) + '</span></li>').join('') + '</ul>' : '') +
-    viewMacros(out) + viewPreview(out) + '<pre class="latex" id="latex">' + esc(out.latex) + '</pre>';
+    viewTableSettings(out) + viewMacros(out) + viewPreview(out) + '<pre class="latex" id="latex">' + esc(out.latex) + '</pre>';
   return '<div class="cols"><div class="card tlist" style="flex:1 1 240px;max-width:320px">' + reviewedNote() + list + '<p class="hint">These are the tables gooTeX will pull in, and worpt.sty, which each document loads once (last in its preamble).</p></div>' +
     '<div class="card" style="flex:3 1 520px;min-width:0">' + right + '</div></div>';
 }
@@ -1451,6 +1455,21 @@ async function loadTable(name, quiet) {
 // The work plan's macros box: its proposal's own commands (\\newcommand lines and the like), put in the preamble of the
 // preview pictures here, so a table whose text uses them can be drawn. Not used anywhere else (gooTeX documents have
 // their own preamble). Open when the box has something in it, or when a preview stopped at a command LaTeX doesn't know.
+// The settings guide: the lines that customize this table (or, for worpt.sty, every table), what each does, its default,
+// and where it goes, each with a Copy button. From latexTableTemplates/table_settings.json and the tables themselves.
+const SETTING_GROUPS = ['Pages', 'Size and spacing', 'Wording', 'Colors', 'Text style', 'Other'];
+function viewTableSettings(out) {
+  const list = out.settings || [];
+  if (!list.length) return '';
+  const where = S.table === 'worpt' ? 'These go in your preamble, after <code>\\usepackage{worpt}</code>, once for every table.'
+    : 'These go in this table\'s paste-in block, right <b>after</b> its <code>\\input{' + esc(S.table) + '}</code> line: that line resets the table\'s settings, so a line before it is undone. Change the value in the copied line to your choice.';
+  const groups = SETTING_GROUPS.filter(g => list.some(x => x.group === g)).map(g => '<div class="sgrp">' + esc(g) + '</div>' + list.filter(x => x.group === g).map(x =>
+    '<div class="setting"><div class="row"><code class="sname">' + esc(x.name) + '</code><button type="button" class="btn" data-copyline="' + esc(x.line) + '" title="' +
+      (x.where === 'preamble' ? 'Copy the example line below (a change from the default)' : 'Copy the line below, with its default value') + '">Copy</button></div>' +
+    '<div class="note">' + esc(x.about) + '</div><div class="note">Default: <code>' + esc(x.default || '(empty)') + '</code>' + (x.choices ? ' · choices: ' + x.choices.map(c => '<code>' + esc(c) + '</code>').join(', ') : '') + '</div>' +
+    '<div class="note">' + (x.where === 'preamble' ? 'Example to copy' : 'To copy') + ': <code>' + esc(x.line) + '</code></div></div>').join('')).join('');
+  return '<details class="ttext settings"><summary class="lab">Settings for ' + (S.table === 'worpt' ? 'every table (preamble)' : 'this table') + ' · ' + list.length + '</summary><p class="note">' + where + '</p>' + groups + '</details>';
+}
 function viewMacros(out) {
   if (S.table === 'worpt') return '';
   const m = S.P.proposal.macros || '', open = !!m.trim() || (out.preview && out.preview.undefined);
@@ -1760,6 +1779,9 @@ function wire() {
   }));
   app.querySelectorAll('[data-table]').forEach(b => b.onclick = () => { S.textEdit = null; loadTable(b.dataset.table); });
   app.querySelectorAll('[data-textedit]').forEach(b => b.onclick = () => { S.textEdit = S.table + ':' + b.dataset.textedit; render(); const t = $('#text-edit'); if (t) t.focus(); });
+  app.querySelectorAll('[data-copyline]').forEach(b => b.onclick = async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copyline); toast('Line copied.', true); } catch (e) { showError(e); }
+  });
   app.querySelectorAll('[data-textcancel]').forEach(b => b.onclick = () => { S.textEdit = null; render(); });
   app.querySelectorAll('[data-textsave]').forEach(b => b.onclick = () => saveText(b.dataset.textsave));
   app.querySelectorAll('[data-textreset]').forEach(b => b.onclick = async () => {

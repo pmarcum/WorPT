@@ -913,3 +913,56 @@ def build(proposal, names=TABLES):
     out = {name: make[name](c) for name in names}
     out['_checks'] = c['r']['checks']
     return out
+
+# ------------------------------------------------ the settings guide
+# Each table's own settings are the \def lines (and \...true/false switches) at the top of its main.tex, before the parts
+# WorPT fills in; table_settings.json says what each does. The values here are read from the templates, so a changed
+# default shows in the guide at once.
+_SETTINGS_END = ('\\def\\[INSERTFILENAME]', "%--- the table's columns", 'definitions used by the script', 'should not be altered',
+                 '%--- the parts of the table', '[START')
+
+
+def _braced(s, i):
+    """The index of the } closing the { at s[i] (escaped braces skipped)."""
+    d = 0
+    for j in range(i, len(s)):
+        if s[j] in '{}' and s[j - 1] != '\\':
+            d += 1 if s[j] == '{' else -1
+            if d == 0: return j
+    return None
+
+
+def template_settings(name):
+    """[(name, line, default)] for a table's own settings, in the order its main.tex has them."""
+    s = (TEMPLATE_DIR / name / 'main.tex').read_text()
+    s = s[:min([i for i in (s.find(e) for e in _SETTINGS_END) if i >= 0] or [len(s)])]
+    out = []
+    for m in re.finditer(r'^[ \t]*(\\def(\\[A-Za-z]+)(?:#\d)*\{|\\([A-Za-z]+)(true|false)\b)', s, re.M):
+        if m.group(2):
+            close = _braced(s, m.end() - 1)
+            if close is None or '[INSERT' in s[m.end():close]: continue                 # a value WorPT fills in
+            out.append((m.group(2), s[m.start(1):close + 1].strip(), s[m.end():close].strip()))
+        else:
+            out.append(('\\' + m.group(3), m.group(1).strip(), m.group(4)))
+    return out
+
+
+def table_settings():
+    """{'worpt': [the document-wide settings], table name: [its settings], ...}: each setting a dict of name, line (to
+    copy, with its default), default, choices (or None), about, group and where ('preamble' or 'block': in the table's
+    paste-in block, after its \input line). Read fresh each time (the files change with an update)."""
+    g = json.loads((TEMPLATE_DIR / 'table_settings.json').read_text())
+    out = {'worpt': [dict(name=x['name'], line=x['line'], default=x.get('default', ''), choices=x.get('choices'), about=x['about'],
+                          group=x['group'], where='preamble') for x in g['preamble']]}
+    for name in TABLES:
+        mine, out[name] = g['tables'].get(name, {}), []
+        for n, line, default in template_settings(name):
+            if n in g['internal']: continue
+            d = mine.get(n) or g['settings'].get(n)
+            if d is None: continue                                       # not described yet (a test catches it)
+            out[name].append(dict(name=n, line=line, default=default, choices=d.get('choices'), about=d['about'], group=d['group'], where='block'))
+    # each group's settings together, groups in the guide's order (gooTeX heads a group each time it changes), the table's
+    # own order kept within a group
+    rank = {x: k for k, x in enumerate(g['groups'])}
+    return {n: sorted(lst, key=lambda x: rank.get(x['group'], len(rank))) for n, lst in out.items()}
+

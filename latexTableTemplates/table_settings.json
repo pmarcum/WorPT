@@ -1,0 +1,855 @@
+{
+ "about": "The settings of the WorPT tables, for the guide on the Tables tab and gooTeX. Each table's own settings (and their defaults) are read from its main.tex; this file gives what each does (settings: for every table that has it; tables: where a table means something else by it), how to group it, and its choices. internal: in a table's settings section but not meant to be changed. preamble: the document-wide settings in worpt.sty, after \\usepackage{worpt}. A test checks every setting in every table is described here.",
+ "groups": [
+  "Pages",
+  "Size and spacing",
+  "Wording",
+  "Colors",
+  "Text style",
+  "Other"
+ ],
+ "preamble": [
+  {
+   "name": "\\WorkEffortUnits",
+   "line": "\\WorkEffortUnits{FTE}",
+   "default": "months",
+   "choices": [
+    "months",
+    "FTE"
+   ],
+   "group": "Wording",
+   "about": "Both work-effort tables in person-months (the default) or in FTE."
+  },
+  {
+   "name": "\\WorPTpaperTag",
+   "line": "\\renewcommand\\WorPTpaperTag[1]{P#1}",
+   "default": "Paper~#1",
+   "group": "Wording",
+   "about": "How a paper is named in the schedule and task tables: \"Paper 1\" by default; P#1 gives the shorter \"P1\". The papers list keeps its own label."
+  },
+  {
+   "name": "\\WorPTteamTags",
+   "line": "\\WorPTteamTagstrue",
+   "default": "false",
+   "choices": [
+    "false",
+    "true"
+   ],
+   "group": "Other",
+   "about": "Team member tags (such as a node: FM) always print in the per-person tables; with \\WorPTteamTagstrue they also print in the schedule and task lists, which makes those tables wider."
+  },
+  {
+   "name": "\\WorPTtag",
+   "line": "\\renewcommand\\WorPTtag[1]{~(#1)}",
+   "default": "~(#1)",
+   "group": "Text style",
+   "about": "How a team member's tag looks after their name or role: \"(FM)\" by default."
+  },
+  {
+   "name": "\\PlannedPaperLabel",
+   "line": "\\renewcommand\\PlannedPaperLabel[1]{\\textbf{Paper~#1}}",
+   "default": "\\textbf{Paper~#1}",
+   "group": "Wording",
+   "about": "Each paper's label in the papers list (#1 its number). \\textbf{Publication~\\WorPTRoman{#1}} gives \"Publication I\"."
+  },
+  {
+   "name": "\\PlannedPaperDates",
+   "line": "\\PlannedPaperDatesfalse",
+   "default": "true",
+   "choices": [
+    "true",
+    "false"
+   ],
+   "group": "Other",
+   "about": "Whether the papers list shows when each paper finishes; \\PlannedPaperDatesfalse leaves the dates out."
+  },
+  {
+   "name": "\\PlannedPaperDate",
+   "line": "\\renewcommand\\PlannedPaperDate[2]{Year~#1, Q#2}",
+   "default": "Year~#1, Q#2",
+   "group": "Wording",
+   "about": "How a paper's finish is written (#1 the year, #2 the quarter)."
+  },
+  {
+   "name": "\\PlannedPaperDateFormat",
+   "line": "\\renewcommand\\PlannedPaperDateFormat[1]{ (#1)}",
+   "default": " (#1)",
+   "group": "Text style",
+   "about": "How that date follows the label: in parentheses by default."
+  },
+  {
+   "name": "\\PlannedPaperLabelEnd",
+   "line": "\\renewcommand\\PlannedPaperLabelEnd{:}",
+   "default": ":",
+   "group": "Text style",
+   "about": "What follows the label (and date): a colon by default."
+  },
+  {
+   "name": "\\PlannedPaperFormat",
+   "line": "\\renewcommand\\PlannedPaperFormat[1]{\\emph{#1}}",
+   "default": "\\emph{#1}",
+   "group": "Text style",
+   "about": "How each paper's title is written: italic by default."
+  },
+  {
+   "name": "\\PlannedPaperDescriptions",
+   "line": "\\PlannedPaperDescriptionsfalse",
+   "default": "true",
+   "choices": [
+    "true",
+    "false"
+   ],
+   "group": "Other",
+   "about": "Whether each paper's description follows its title; \\PlannedPaperDescriptionsfalse lists the titles only."
+  },
+  {
+   "name": "\\PlannedPaperSeparator",
+   "line": "\\renewcommand\\PlannedPaperSeparator{ }",
+   "default": " ",
+   "group": "Text style",
+   "about": "What goes between a title and its description: a space by default."
+  },
+  {
+   "name": "\\PlannedPaperDescriptionFormat",
+   "line": "\\renewcommand\\PlannedPaperDescriptionFormat[1]{#1}",
+   "default": "#1",
+   "group": "Text style",
+   "about": "How each description is written."
+  },
+  {
+   "name": "\\PlannedPapersIndent",
+   "line": "\\renewcommand\\PlannedPapersIndent{1.5em}",
+   "default": "0pt",
+   "group": "Size and spacing",
+   "about": "How far a paper's second and later lines are indented."
+  },
+  {
+   "name": "\\PlannedPapersSpace",
+   "line": "\\renewcommand\\PlannedPapersSpace{\\itemsep}",
+   "default": "\\itemsep",
+   "group": "Size and spacing",
+   "about": "Space between papers in the list (a length)."
+  },
+  {
+   "name": "\\NoPlannedPapersText",
+   "line": "\\renewcommand\\NoPlannedPapersText{...}",
+   "default": "",
+   "group": "Wording",
+   "about": "What the papers list says when the work plan has no tasks titled \"Paper: title\"."
+  }
+ ],
+ "settings": {
+  "\\TasksAcrossPages": {
+   "group": "Pages",
+   "about": "A table too tall for one page. auto: one float when it fits, otherwise set where its paste-in block is and continued over as many pages as it needs, headings repeated and the caption once at the end. always: set that way even when it fits. never: always one page.",
+   "choices": [
+    "auto",
+    "always",
+    "never"
+   ]
+  },
+  "\\FteAcrossPages": {
+   "group": "Pages",
+   "about": "A table too tall for one page (a large team). auto: one float when it fits, otherwise set where its paste-in block is and continued over as many pages as it needs. always: set that way even when it fits. never: always one page.",
+   "choices": [
+    "auto",
+    "always",
+    "never"
+   ]
+  },
+  "\\WorkEffortAcrossPages": {
+   "group": "Pages",
+   "about": "A table too tall for one page (a large team). auto: one float when it fits, otherwise set where its paste-in block is and continued over as many pages as it needs. always: set that way even when it fits. never: always one page.",
+   "choices": [
+    "auto",
+    "always",
+    "never"
+   ]
+  },
+  "\\ScheduleAcrossPages": {
+   "group": "Pages",
+   "about": "A table too tall for one page (a long work plan). auto: one float when it fits, otherwise set where its paste-in block is and continued over as many pages as it needs. always: set that way even when it fits. never: always one page.",
+   "choices": [
+    "auto",
+    "always",
+    "never"
+   ]
+  },
+  "\\TravelAcrossPages": {
+   "group": "Pages",
+   "about": "A table too tall for one page (many trips rows). auto: one float when it fits, otherwise set where its paste-in block is and continued over as many pages as it needs. always: set that way even when it fits. never: always one page.",
+   "choices": [
+    "auto",
+    "always",
+    "never"
+   ]
+  },
+  "\\NonlaborAcrossPages": {
+   "group": "Pages",
+   "about": "A table too tall for one page (a long budget). auto: one float when it fits, otherwise set where its paste-in block is and continued over as many pages as it needs. always: set that way even when it fits. never: always one page.",
+   "choices": [
+    "auto",
+    "always",
+    "never"
+   ]
+  },
+  "\\HstAcrossPages": {
+   "group": "Pages",
+   "about": "A table too tall for one page (a large team). auto: one float when it fits, otherwise set where its paste-in block is and continued over as many pages as it needs; the program and PI lines print on the first page only. always: set that way even when it fits. never: always one page.",
+   "choices": [
+    "auto",
+    "always",
+    "never"
+   ]
+  },
+  "\\ContinuedFormat": {
+   "group": "Pages",
+   "about": "Size and style of the \"continued\" notes where a table breaks across pages."
+  },
+  "\\ContinuedBelowText": {
+   "group": "Pages",
+   "about": "The note under each part of a table that continues on the next page."
+  },
+  "\\ContinuedAboveText": {
+   "group": "Pages",
+   "about": "The note above each continued part of a table (the default reads \"Table 3 (continued)\")."
+  },
+  "\\LandScape": {
+   "group": "Pages",
+   "about": "false: upright, turned sideways only when the table needs the room. true: always turned sideways (landscape). Write \\LandScapetrue or \\LandScapefalse.",
+   "choices": [
+    "false",
+    "true"
+   ]
+  },
+  "\\MinTitleWidth": {
+   "group": "Size and spacing",
+   "about": "The narrowest the title column may get before the table is turned sideways (landscape) for more room."
+  },
+  "\\MinRoleWidth": {
+   "group": "Size and spacing",
+   "about": "The narrowest the Role column may get before the table is turned sideways (landscape) for more room."
+  },
+  "\\MinNameWidth": {
+   "group": "Size and spacing",
+   "about": "The narrowest the Name column may get before the table is turned sideways (landscape) for more room."
+  },
+  "\\StartFinishWidth": {
+   "group": "Size and spacing",
+   "about": "Width of each of the Start and Finish year and quarter columns."
+  },
+  "\\LeadWidth": {
+   "group": "Size and spacing",
+   "about": "Width of the Task Lead column."
+  },
+  "\\ExpertiseWidth": {
+   "group": "Size and spacing",
+   "about": "Width of the Team Expertise column (the rightmost)."
+  },
+  "\\TaskWidth": {
+   "group": "Size and spacing",
+   "about": "Width of the task title column. By default it takes what the other columns leave of the page width; give a width (such as 3.4in) to fix it."
+  },
+  "\\RoleWidth": {
+   "group": "Size and spacing",
+   "about": "Width of the Role column. By default it takes what the other columns leave of the page width; give a width (such as 2.5in) to fix it."
+  },
+  "\\ContributorWidth": {
+   "group": "Size and spacing",
+   "about": "Width of the Contributor column."
+  },
+  "\\PositionWidth": {
+   "group": "Size and spacing",
+   "about": "Width of the Position / Institution / US or Foreign column."
+  },
+  "\\FundedMemberWidth": {
+   "group": "Size and spacing",
+   "about": "Width of the funded ($?) column."
+  },
+  "\\FteWidth": {
+   "group": "Size and spacing",
+   "about": "Width of the FTE column."
+  },
+  "\\TimelineWidth": {
+   "group": "Size and spacing",
+   "about": "Width of each month column of the timeline (wider where its labels need it)."
+  },
+  "\\TeamCellPadding": {
+   "group": "Size and spacing",
+   "about": "Room beside the sideways label and the numbers in each team member's column."
+  },
+  "\\SubtaskIndent": {
+   "group": "Size and spacing",
+   "about": "How far subtask titles are indented under their task."
+  },
+  "\\TimelineSize": {
+   "group": "Size and spacing",
+   "about": "Text size inside the timeline cells; a smaller size makes the month columns narrower."
+  },
+  "\\SpaceBetweenRows": {
+   "group": "Size and spacing",
+   "about": "Height of the rows: 1 is normal, smaller is more compact (for example 0.87)."
+  },
+  "\\SpaceBetweenColumns": {
+   "group": "Size and spacing",
+   "about": "Space on each side of every column. In tables that fit their width to the page, this is the most it gets."
+  },
+  "\\MinSpaceBetweenColumns": {
+   "group": "Size and spacing",
+   "about": "The least space between columns when the table squeezes to fit the page width, before it is turned sideways."
+  },
+  "\\FteFundedBannerText": {
+   "group": "Wording",
+   "about": "Title of the banner over the funded section."
+  },
+  "\\FteUnfundedBannerText": {
+   "group": "Wording",
+   "about": "Title of the banner over the unfunded section."
+  },
+  "\\FteBothBannerText": {
+   "group": "Wording",
+   "about": "Title of the banner over the funded plus unfunded section."
+  },
+  "\\FteFundedSummaryText": {
+   "group": "Wording",
+   "about": "Label of the total line at the end of the funded section."
+  },
+  "\\FteUnfundedSummaryText": {
+   "group": "Wording",
+   "about": "Label of the total line at the end of the unfunded section."
+  },
+  "\\FteBothSummaryText": {
+   "group": "Wording",
+   "about": "Label of the total line at the end of the funded plus unfunded section."
+  },
+  "\\WorkEffortComments": {
+   "group": "Wording",
+   "about": "Text for the Comments row at the foot of the table; empty leaves it blank."
+  },
+  "\\RoleLabel": {
+   "group": "Wording",
+   "about": "Heading of the Role column."
+  },
+  "\\NameLabel": {
+   "group": "Wording",
+   "about": "Heading of the Name column."
+  },
+  "\\CommitmentLabel": {
+   "group": "Wording",
+   "about": "Heading of the commitment columns (months or FTE per year)."
+  },
+  "\\YearLabel": {
+   "group": "Wording",
+   "about": "Heading over each year's columns (#1 is the year number)."
+  },
+  "\\SumLabel": {
+   "group": "Wording",
+   "about": "Heading of the Sum columns."
+  },
+  "\\ThisProjectLabel": {
+   "group": "Wording",
+   "about": "The \"This Project\" sub-heading."
+  },
+  "\\NasaSupportLabel": {
+   "group": "Wording",
+   "about": "The \"NASA Support\" sub-heading."
+  },
+  "\\TotalLabel": {
+   "group": "Wording",
+   "about": "The \"Total\" sub-heading."
+  },
+  "\\OtherFundedLabel": {
+   "group": "Wording",
+   "about": "The \"Other Funded Projects\" sub-heading."
+  },
+  "\\SumRowLabel": {
+   "group": "Wording",
+   "about": "Label of the \"Sum of work effort\" row."
+  },
+  "\\CommentsLabel": {
+   "group": "Wording",
+   "about": "Label of the Comments row."
+  },
+  "\\ZeroMonths": {
+   "group": "Wording",
+   "about": "How no months at all are shown."
+  },
+  "\\ZeroFTE": {
+   "group": "Wording",
+   "about": "How no FTE at all is shown."
+  },
+  "\\TripsBannerText": {
+   "group": "Wording",
+   "about": "Title of the banner over the trips per team member."
+  },
+  "\\TeamFundedFteLabel": {
+   "group": "Wording",
+   "about": "Label of the bottom row of funded FTE (over the whole grant)."
+  },
+  "\\TeamUnfundedFteLabel": {
+   "group": "Wording",
+   "about": "Label of the bottom row of unfunded FTE (over the whole grant)."
+  },
+  "\\RevealIdentityFormat": {
+   "group": "Wording",
+   "about": "How each team member is written by \\RevealIdentities, for a caption that names them (#1 the label, #2 the name). The suggested caption does not, to keep the table anonymous."
+  },
+  "\\ProgramID": {
+   "group": "Wording",
+   "about": "The HST program number and cycle, shown above the table. Fill it in."
+  },
+  "\\SectionColor": {
+   "group": "Colors",
+   "about": "Background color of the task category banners."
+  },
+  "\\SectionFontColor": {
+   "group": "Colors",
+   "about": "Text color of the task category banners."
+  },
+  "\\SectionBannerColor": {
+   "group": "Colors",
+   "about": "Background color of the banners between the three sections (funded, unfunded, both)."
+  },
+  "\\SectionBannerFontColor": {
+   "group": "Colors",
+   "about": "Text color of those banners."
+  },
+  "\\YearFontColor": {
+   "group": "Colors",
+   "about": "Text color of the year (Y) in the Start and Finish columns."
+  },
+  "\\YearQuarterLineColor": {
+   "group": "Colors",
+   "about": "Color of the thin lines between the year and quarter columns."
+  },
+  "\\TotalWorkEffortFontColor": {
+   "group": "Colors",
+   "about": "Text color of the total line at the end of each section."
+  },
+  "\\WorkEffortOddYearColor": {
+   "group": "Colors",
+   "about": "Shading of Year 1, Year 3, Year 5 ... columns."
+  },
+  "\\WorkEffortEvenYearColor": {
+   "group": "Colors",
+   "about": "Shading of Year 2, Year 4 ... columns."
+  },
+  "\\WorkEffortSumColor": {
+   "group": "Colors",
+   "about": "Shading of the Sum columns."
+  },
+  "\\WorkEffortSumRowColor": {
+   "group": "Colors",
+   "about": "Shading of the \"Sum of work effort\" row."
+  },
+  "\\NasaTotalLineColor": {
+   "group": "Colors",
+   "about": "Color of the line between NASA Support and Total (dashed in NASA's form)."
+  },
+  "\\TimelineVerticalLineColor": {
+   "group": "Colors",
+   "about": "Color of the lines between quarters on the timeline."
+  },
+  "\\TimelineMonthLineColor": {
+   "group": "Colors",
+   "about": "Color of the lines between months on the timeline (fainter)."
+  },
+  "\\TeamVerticalLineColor": {
+   "group": "Colors",
+   "about": "Color of the lines between team members' columns."
+  },
+  "\\TimelineColor": {
+   "group": "Colors",
+   "about": "Color of a task's or subtask's timeline cells."
+  },
+  "\\ParentTimelineColor": {
+   "group": "Colors",
+   "about": "Color of the timeline cells of a task that has subtasks (it spans them)."
+  },
+  "\\TeamLeadColor": {
+   "group": "Colors",
+   "about": "Color of the mark for the task lead."
+  },
+  "\\TeamFundedColor": {
+   "group": "Colors",
+   "about": "Color of the mark for someone working on the task, funded by this grant."
+  },
+  "\\TeamUnfundedColor": {
+   "group": "Colors",
+   "about": "Color of the open box for someone working on the task with some or all of it not funded by this grant."
+  },
+  "\\BannerColor": {
+   "group": "Colors",
+   "about": "Background color of the banner across the top of the table."
+  },
+  "\\BannerFontColor": {
+   "group": "Colors",
+   "about": "Text color of that banner."
+  },
+  "\\PerTripShadingColor": {
+   "group": "Colors",
+   "about": "Shading of the \"per trip\" columns."
+  },
+  "\\YearTripsDestLabelFontColor": {
+   "group": "Colors",
+   "about": "Text color of the Year, # Trips and Dest. headings (and of the headings over the trips per team member)."
+  },
+  "\\TotalLabelFontColor": {
+   "group": "Colors",
+   "about": "Text color of the Total heading."
+  },
+  "\\PerTripLabelFontColor": {
+   "group": "Colors",
+   "about": "Text color of the \"per trip\" headings."
+  },
+  "\\TripsSideLineColor": {
+   "group": "Colors",
+   "about": "Color of the line between the side-by-side lists of trips per team member."
+  },
+  "\\CostLabelColor": {
+   "group": "Colors",
+   "about": "Text color of the Cost Category heading."
+  },
+  "\\YearLabelColor": {
+   "group": "Colors",
+   "about": "Text color of the year headings (Y1, Y2 ...)."
+  },
+  "\\TotalLabelColor": {
+   "group": "Colors",
+   "about": "Text color of the Total heading."
+  },
+  "\\HeaderColor": {
+   "group": "Colors",
+   "about": "Background color of the column headings."
+  },
+  "\\HeaderFontColor": {
+   "group": "Colors",
+   "about": "Text color of the column headings."
+  },
+  "\\LabelColor": {
+   "group": "Colors",
+   "about": "Text color of the column headings."
+  },
+  "\\VerticalLineColor": {
+   "group": "Colors",
+   "about": "Color of the thin lines between columns."
+  },
+  "\\SectionFontstyle": {
+   "group": "Text style",
+   "about": "Style of the task category titles (bold by default)."
+  },
+  "\\ColumnLabelFontstyle": {
+   "group": "Text style",
+   "about": "Style of the column headings (bold by default)."
+  },
+  "\\RoleLabelFontstyle": {
+   "group": "Text style",
+   "about": "Style of the Role heading."
+  },
+  "\\NameLabelFontstyle": {
+   "group": "Text style",
+   "about": "Style of the Name heading."
+  },
+  "\\CommitmentLabelFontstyle": {
+   "group": "Text style",
+   "about": "Style of the Commitment (FTE) heading."
+  },
+  "\\YearLabelFontstyle": {
+   "group": "Text style",
+   "about": "Style of the year headings (Y1, Y2 ...)."
+  },
+  "\\TotalLabelFontstyle": {
+   "group": "Text style",
+   "about": "Style of the Total heading."
+  },
+  "\\SectionBannerFontstyle": {
+   "group": "Text style",
+   "about": "Style of the text in the section banners."
+  },
+  "\\TotalWorkEffortFontstyle": {
+   "group": "Text style",
+   "about": "Style of the total line at the end of each section."
+  },
+  "\\FaintZeros": {
+   "group": "Text style",
+   "about": "How a zero is shown: faint gray by default, so the numbers stand out."
+  },
+  "\\FaintHorizontalLine": {
+   "group": "Text style",
+   "about": "The faint line above each section's total line."
+  },
+  "\\SubheadFont": {
+   "group": "Text style",
+   "about": "Size and style of the sub-headings (This Project, NASA Support, Total, Other Funded Projects)."
+  },
+  "\\SmallSubheadFont": {
+   "group": "Text style",
+   "about": "The same, used instead when the table would otherwise be too wide for the page."
+  },
+  "\\RoleFormat": {
+   "group": "Text style",
+   "about": "How each team member's role is written."
+  },
+  "\\NameFormat": {
+   "group": "Text style",
+   "about": "How each team member's name is written."
+  },
+  "\\MonthsFormat": {
+   "group": "Text style",
+   "about": "How the numbers are written: months (one decimal) or FTE (two decimals)."
+  },
+  "\\SumFormat": {
+   "group": "Text style",
+   "about": "How the numbers in the \"Sum of work effort\" row are written."
+  },
+  "\\LabelFontstyle": {
+   "group": "Text style",
+   "about": "Style of the label at the start of each entry or heading (bold by default)."
+  },
+  "\\NameFontstyle": {
+   "group": "Text style",
+   "about": "Style of each team member's name at the start of their paragraph."
+  },
+  "\\TaskTimelineHeaderFontsize": {
+   "group": "Text style",
+   "about": "Size of the \"Task Timeline\" heading."
+  },
+  "\\TeamHeaderFontsize": {
+   "group": "Text style",
+   "about": "Size of the \"Team\" heading."
+  },
+  "\\TotalFteHeaderFontsize": {
+   "group": "Text style",
+   "about": "Size of the \"Total FTE\" heading (printed sideways)."
+  },
+  "\\YearHeaderFontsize": {
+   "group": "Text style",
+   "about": "Size of the YEAR 1, YEAR 2 ... headings."
+  },
+  "\\TaskTitleHeaderFontsize": {
+   "group": "Text style",
+   "about": "Size of the \"Task Titles\" heading."
+  },
+  "\\YearSliceHeaderFontsize": {
+   "group": "Text style",
+   "about": "Size of the quarter numbers over the months."
+  },
+  "\\TaskCategoryLabel": {
+   "group": "Text style",
+   "about": "How a task category row is written (#1 its letter, #2 its title)."
+  },
+  "\\TaskTitleLabel": {
+   "group": "Text style",
+   "about": "How a task row is written (its label and title)."
+  },
+  "\\SubtaskTitleLabel": {
+   "group": "Text style",
+   "about": "How a subtask row is written (its label and title)."
+  },
+  "\\FundedUsTeam": {
+   "group": "Text style",
+   "about": "How a funded US team member's column label is written (blue by default)."
+  },
+  "\\UnfundedUsTeam": {
+   "group": "Text style",
+   "about": "How an unfunded US team member's column label is written."
+  },
+  "\\InternationalTeam": {
+   "group": "Text style",
+   "about": "How an international team member's column label is written (red by default)."
+  },
+  "\\FteTotalFormat": {
+   "group": "Text style",
+   "about": "How a task's or subtask's own total FTE is written."
+  },
+  "\\FteRolledUpFormat": {
+   "group": "Text style",
+   "about": "How the total FTE of a task with subtasks (theirs, added up) is written."
+  },
+  "\\FteCategoryFormat": {
+   "group": "Text style",
+   "about": "How a task category's total FTE (its tasks', added up) is written."
+  },
+  "\\FteGrandTotalFormat": {
+   "group": "Text style",
+   "about": "How the whole team's funded and unfunded FTE, at the foot, are written."
+  },
+  "\\TeamFundedFteFormat": {
+   "group": "Text style",
+   "about": "How a team member's funded FTE is written."
+  },
+  "\\TeamUnfundedFteFormat": {
+   "group": "Text style",
+   "about": "How a team member's unfunded FTE is written."
+  },
+  "\\TeamZeroFteFormat": {
+   "group": "Text style",
+   "about": "How a team member's FTE is written when it is zero."
+  },
+  "\\BannerFontstyle": {
+   "group": "Text style",
+   "about": "Style of the text in the banners."
+  },
+  "\\PerTripLabelFontstyle": {
+   "group": "Text style",
+   "about": "Style of the \"per trip\" headings."
+  },
+  "\\YearTripsDestLabelFontstyle": {
+   "group": "Text style",
+   "about": "Style of the Year, # Trips and Dest. headings."
+  },
+  "\\YearFontstyle": {
+   "group": "Text style",
+   "about": "Style of the year labels (Yr1, Yr2 ...)."
+  },
+  "\\TripsRoleFormat": {
+   "group": "Text style",
+   "about": "How each role is written in the trips per team member (co-I 1 ...)."
+  },
+  "\\TripsLabelFormat": {
+   "group": "Text style",
+   "about": "How the Role, Dom. and Int'l headings over the trips per team member are written."
+  },
+  "\\ColumnFontstyle": {
+   "group": "Text style",
+   "about": "Style of the Cost Category and year headings."
+  },
+  "\\TotalFontstyle": {
+   "group": "Text style",
+   "about": "Style of the Total heading."
+  },
+  "\\MajorCatFontstyle": {
+   "group": "Text style",
+   "about": "Style of the budget line names (all but the Domestic and Intern'l travel lines)."
+  },
+  "\\MajorAmountFontstyle": {
+   "group": "Text style",
+   "about": "Style of the yearly amounts on those lines."
+  },
+  "\\MajorCatTotalFontstyle": {
+   "group": "Text style",
+   "about": "Style of the totals on those lines."
+  },
+  "\\TravelSubcatFontstyle": {
+   "group": "Text style",
+   "about": "Style of the Domestic and Intern'l travel line names (italic by default)."
+  },
+  "\\TravelSubcatAmountFontstyle": {
+   "group": "Text style",
+   "about": "Style of the yearly amounts on those lines."
+  },
+  "\\TravelSubcatTotalFontstyle": {
+   "group": "Text style",
+   "about": "Style of the totals on those lines."
+  },
+  "\\HeaderFontstyle": {
+   "group": "Text style",
+   "about": "Style of the column headings."
+  },
+  "\\TaskTitleFormat": {
+   "group": "Text style",
+   "about": "How a task's label and title are written (kept to one line: a long title is cut short with \"...\")."
+  },
+  "\\CategoryTitleFormat": {
+   "group": "Text style",
+   "about": "How a category's label and title are written (kept to one line the same way)."
+  },
+  "\\TeamMark": {
+   "group": "Other",
+   "about": "The solid mark in a team member's column (#1 its color), as wide as the column allows."
+  },
+  "\\TeamOpenMark": {
+   "group": "Other",
+   "about": "The open box in a team member's column (#1 its color), the same size."
+  },
+  "\\TeamLeadKey": {
+   "group": "Other",
+   "about": "The task lead mark as the caption shows it."
+  },
+  "\\TeamFundedKey": {
+   "group": "Other",
+   "about": "The funded mark as the caption shows it."
+  },
+  "\\TeamUnfundedKey": {
+   "group": "Other",
+   "about": "The unfunded open box as the caption shows it."
+  },
+  "\\TeamOutline": {
+   "group": "Other",
+   "about": "Thickness of the open box's line."
+  },
+  "\\TotalFteSumHeaderIcon": {
+   "group": "Other",
+   "about": "The symbol over the Total FTE column."
+  },
+  "\\TotalFteFundedHeaderIcon": {
+   "group": "Other",
+   "about": "The symbol over the funded FTE column."
+  },
+  "\\TotalFteUnfundedHeaderIcon": {
+   "group": "Other",
+   "about": "The symbol over the unfunded FTE column."
+  }
+ },
+ "tables": {
+  "NOTANONtasks": {
+   "\\SectionColor": {
+    "group": "Colors",
+    "about": "Background color of the task category labels."
+   },
+   "\\SectionFontColor": {
+    "group": "Colors",
+    "about": "Text color of the task category labels."
+   },
+   "\\VerticalLineColor": {
+    "group": "Colors",
+    "about": "Color of the line between the Lead and Expertise columns."
+   },
+   "\\ExpertiseWidth": {
+    "group": "Size and spacing",
+    "about": "Width of the Expertise column (the rightmost)."
+   },
+   "\\LeadWidth": {
+    "group": "Size and spacing",
+    "about": "Width of the Lead column (the middle one)."
+   }
+  },
+  "isANONtravel": {
+   "\\BannerColor": {
+    "group": "Colors",
+    "about": "Background color of the \"Travel Cost Details\" banner and the trips per team member banner."
+   },
+   "\\BannerFontColor": {
+    "group": "Colors",
+    "about": "Text color of those banners."
+   }
+  },
+  "isANONnonlabor": {
+   "\\BannerColor": {
+    "group": "Colors",
+    "about": "Background color of the \"Equipment, Travel, Supplies, Page Charges\" banner."
+   },
+   "\\BannerFontColor": {
+    "group": "Colors",
+    "about": "Text color of that banner."
+   }
+  },
+  "isANONteamSummaries": {
+   "\\LabelFontstyle": {
+    "group": "Text style",
+    "about": "Style of the role at the start of each team member's paragraph."
+   }
+  }
+ },
+ "internal": [
+  "\\NasaTotalRule",
+  "\\WorkEffortSumCell",
+  "\\TeamSolid",
+  "\\TeamOpen",
+  "\\SlicesPerYear",
+  "\\SlicesPerLabel",
+  "\\QuarterRule",
+  "\\MonthRule",
+  "\\TeamRule"
+ ]
+}
