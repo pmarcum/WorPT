@@ -507,7 +507,7 @@ def test_the_task_list_runs_over_pages_when_it_is_too_tall(cls, landscape, setti
     else:
         assert pieces >= parts and text.count('continued on next page') == pieces - 1 and text.count('(continued)') == pieces - 1, (cls, pieces)
     assert 'Overfull \\hbox' not in log and '??' not in text, cls
-    assert ' '.join(text.split()).count('Task Management and Team Responsibilities') == 1
+    assert ' '.join(text.split()).count('Tasks organized by category.') == 1
     ids = [f'{g}{t}' for g in 'ABCDEFGHI'[:9 if tall else 2] for t in range(1, (12 if tall else 4) + 1)]
     flat = text.replace('\n', ' ')
     assert all(f'{i}:' in flat or f'{i[0]}{i[1:]}:' in flat for i in ids[:3]), 'the first tasks are printed'

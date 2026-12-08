@@ -146,11 +146,13 @@ def unpaired_braces(text):
 
 def table_texts():
     """The originals, from latexTableTemplates/table_texts.json, read afresh each time: the order and groups of the table
-    list, each table's description, and each caption placeholder (from its pastein.tex; None where it has no caption)."""
+    list, where in a proposal each table goes (its place: the headings under its group, outermost first, e.g. S/T/M,
+    Inside the 15-page science justification, Workforce), each table's description, and each caption placeholder (from
+    its pastein.tex; None where it has no caption)."""
     d = json.loads((TEMPLATE_DIR / 'table_texts.json').read_text())
     order = [n for n in d['order'] if n in TABLES or n == 'worpt'] + [n for n in TABLES if n not in d['order']]
     caption = lambda n: None if n == 'worpt' else (lambda b, at: b[at[0]:at[1]] if at else None)(paste_in(n), caption_span(paste_in(n)))
-    return dict(order=order, groups={n: d['groups'].get(n, '') for n in order},
+    return dict(order=order, groups={n: d['groups'].get(n, '') for n in order}, places={n: list(d.get('places', {}).get(n, [])) for n in order},
                 descriptions={n: d['descriptions'].get(n, '') for n in order}, captions={n: caption(n) for n in order})
 
 

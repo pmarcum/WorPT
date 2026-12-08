@@ -237,13 +237,14 @@ def create_app(db_path=None, credential=None, read_credential=None):
         texts = store.table_texts()['tables']                    # in the order the list is shown, with admins' edits
         blocks = {t['name']: paste_in(t['name'], t['caption']) for t in texts}
         descriptions, groups = {t['name']: t['description'] for t in texts}, {t['name']: t['group'] for t in texts}
+        places = {t['name']: t['place'] for t in texts}           # where in a proposal each goes: headings under its group
         guide = table_settings(); settings = {t["name"]: guide[t["name"]] for t in texts}   # the settings guide, in the list's order
         digest = hashlib.sha256('\0'.join(f'{k}\0{v}' for k, v in sorted(files.items()) + sorted(('block:' + k, v) for k, v in blocks.items())
-                                          + [('text:' + t['name'], t['group'] + '\0' + t['description']) for t in texts]
+                                          + [('text:' + t['name'], '\0'.join([t['group'], *t['place'], t['description']])) for t in texts]
                                           + [('settings', json.dumps(settings, sort_keys=True))]).encode()).hexdigest()
         # in the list's order (gooTeX shows the blocks as they come), so not through jsonify, which sorts keys
         return app.response_class(json.dumps(dict(status='ok', work_plan=dict(id=pid, title=data['proposal']['title']), files=files, blocks=blocks,
-                                                  descriptions=descriptions, groups=groups, settings=settings, digest=digest, checks=checks_of(out))),
+                                                  descriptions=descriptions, groups=groups, places=places, settings=settings, digest=digest, checks=checks_of(out))),
                                    mimetype='application/json')
 
     @app.get('/api/proposals/<pid>/tables/<name>')

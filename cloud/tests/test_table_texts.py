@@ -16,8 +16,14 @@ def test_the_originals_in_their_order_and_groups(team):
     assert order[0] == 'worpt' and sorted(order[1:]) == sorted(TABLES)
     groups = [t['group'] for t in out['tables']]
     assert groups == ['Preamble'] + ['Anonymized'] * 8 + ['Not anonymized'] * 5        # each group together
-    anon, named = order[1:9], order[9:]
-    assert [n[6:] for n in anon[:4]] == [n[7:] for n in named[:4]]                    # twins side by side
+    places = [tuple(t['place']) for t in out['tables']]                             # where in a proposal each goes
+    assert all(places[1:9]) and all(places[9:]) and not places[0]
+    runs = [p for k, p in enumerate(places) if not k or p != places[k - 1]]
+    assert len(runs) == len(set(runs))                                                # each place's tables together
+    t = {x['name']: x for x in out['tables']}
+    assert t['isANONschedule']['place'] == ['S/T/M', 'Inside the 15-page science justification', 'Workforce'] == t['isANONtasks']['place']
+    assert t['NOTANONfte']['place'] == ['Expertise and Resources', 'Work Effort'] == t['NOTANONworkEffort']['place']
+    assert all(t[n]['description'].startswith('Where it goes: ') for n in order[1:-1])
     t = texts(team['bob'])
     assert all(t[n]['description'] for n in order) and t['isANONteamSummaries']['caption'] is None
     assert t['isANONschedule']['caption'].startswith('Resource-loaded project schedule') and t['isANONschedule']['edited'] == {}
@@ -36,6 +42,8 @@ def test_only_admins_edit_and_their_edits_reach_every_work_plan_and_gootex(team)
     r = Api(ann.c, '', key=READ).c.get(f'/api/proposals/{pid}/tables?files=1', headers={'X-WorPT-Credential': READ})
     raw, every = r.get_data(as_text=True), r.get_json()
     assert every['descriptions']['isANONschedule'] == 'Our schedule, by role.' and every['groups']['NOTANONhst'] == 'Not anonymized'
+    assert every['places']['isANONfte'] == ['S/T/M', 'Outside the 15-page science justification', 'Table of Personnel and Work Effort']
+    assert every_order(raw, 'places') == every_order(raw, 'blocks')
     assert '\\caption{Schedule of' in every['blocks']['isANONschedule']
     assert every_order(raw, 'blocks') == list(texts(bob)) == bob.ok('get', '/api/table-texts')['order']   # in the list's order
 
@@ -74,7 +82,7 @@ def test_edits_outlast_a_restart_and_say_when_the_original_changed_since(tmp_pat
     eve = Api(create_app(str(db), KEY, READ).test_client(), 'eve@x.org', 'admin')
     t = texts(eve)['NOTANONtasks']
     assert t['description'] == 'Kept through updates' and t['edited']['description']['original_changed']
-    assert t['edited']['description']['original'].startswith('Tasks under their categories')
+    assert t['edited']['description']['original'].startswith('Where it goes: Expertise and Resources, under Task Management.')
 
 
 def test_each_caption_is_found_whole_and_putting_it_back_changes_nothing():

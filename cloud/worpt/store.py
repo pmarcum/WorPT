@@ -866,7 +866,7 @@ class Store:
     TEXT_FIELDS = ('description', 'caption')
 
     def table_texts(self):
-        """The table list for the Tables tab and gooTeX: the order and groups, and each table's description and caption
+        """The table list for the Tables tab and gooTeX: the order, groups and places, and each table's description and caption
         placeholder as everyone sees them (an admin's edit, else the original), with who edited them, when, and whether
         the original has changed since."""
         o = original_texts()
@@ -876,7 +876,7 @@ class Store:
         edits = {(r['name'], r['field']): r for r in rows}
         out = []
         for n in o['order']:
-            t = dict(name=n, group=o['groups'][n], description=o['descriptions'][n], caption=o['captions'][n], edited={})
+            t = dict(name=n, group=o['groups'][n], place=o['places'][n], description=o['descriptions'][n], caption=o['captions'][n], edited={})
             for f in self.TEXT_FIELDS:
                 e, now = edits.get((n, f)), o[f + 's'][n]
                 if e and now is not None:

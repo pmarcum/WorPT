@@ -244,6 +244,15 @@ pre.latex{background:var(--bg);border:1px solid var(--border);border-radius:6px;
 i.untitled{color:var(--muted)}
 .tlist .grp{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:16px 0 6px;padding:10px 10px 0;border-top:1px solid var(--border2)}
 .tlist .grp:first-child{border-top:0;margin-top:4px;padding-top:0}
+/* where in a proposal the tables below go: lighter and further in at each level */
+.tlist .grp.lv1,.tlist .grp.lv2,.tlist .grp.lv3,.tlist .grp.lv4{border-top:0;text-transform:none;letter-spacing:0;font-family:inherit;font-size:12px;margin:8px 0 2px;padding-top:0}
+.tlist .grp.lv1{padding-left:10px;color:var(--text);font-weight:700}
+.tlist .grp.lv2{padding-left:20px;font-weight:600;color:var(--muted)}
+.tlist .grp.lv3{padding-left:30px;font-weight:500;font-style:italic;color:var(--accent-dark)}
+.tlist .grp.lv4{padding-left:40px;font-weight:400;font-style:italic;color:var(--accent-dark)}
+.tlist .grp.leaf{font-weight:500;font-style:italic;color:var(--accent-dark)}   /* the section the tables under it go in */
+.tlist button.lv1{margin-left:10px;width:calc(100% - 10px)}.tlist button.lv2{margin-left:20px;width:calc(100% - 20px)}
+.tlist button.lv3{margin-left:30px;width:calc(100% - 30px)}.tlist button.lv4{margin-left:40px;width:calc(100% - 40px)}
 .tlist .desc{display:block;color:var(--muted);font-size:11px;line-height:1.35;margin-top:2px;white-space:normal}
 .ttext{border:1px solid var(--border);border-radius:6px;padding:8px 10px;margin:0 0 10px}
 .ttext .lab{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
@@ -1403,10 +1412,14 @@ function viewBudget() {
 function viewTables() {
   if (!S.texts && !S.textsFailed) loadTexts();              // after a failure, asked again only when the Tables tab is opened again
   const T = S.texts ? S.texts.tables : Object.keys(TABLE_NAMES).map(name => ({ name, group: '', description: '', edited: {} }));
-  let last = null;
+  // headings: the group (Anonymized ...), then where in a proposal the tables go (S/T/M > Inside the 15-page science
+  // justification > Workforce), a heading wherever it differs from the table above's; each level indented a little more
+  let last = [];
   const list = T.map(t => {
-    const head = t.group && t.group !== last ? '<div class="grp">' + esc(t.group) + '</div>' : ''; last = t.group;
-    return head + '<button type="button" data-table="' + t.name + '" aria-current="' + (S.table === t.name) + '"><span>' + esc((TABLE_NAMES[t.name] || [t.name])[0]) + '</span><span class="sub">' + esc(t.name === 'worpt' ? 'worpt.sty' : t.name) + '</span>' +
+    const path = [t.group || ''].concat(t.place || []);
+    let k = 0; while (k < path.length && k < last.length && path[k] === last[k]) k++;
+    const head = path.slice(k).map((h, j) => h ? '<div class="grp lv' + Math.min(k + j, 4) + (k + j && k + j === path.length - 1 ? ' leaf' : '') + '">' + esc(h) + '</div>' : '').join(''); last = path;
+    return head + '<button type="button" class="lv' + Math.min(path.length - 1, 4) + '" data-table="' + t.name + '" aria-current="' + (S.table === t.name) + '"><span>' + esc((TABLE_NAMES[t.name] || [t.name])[0]) + '</span><span class="sub">' + esc(t.name === 'worpt' ? 'worpt.sty' : t.name) + '</span>' +
       (t.description ? '<span class="desc">' + esc(t.description) + '</span>' : '') + '</button>';
   }).join('');
   const out = S.tableOut, here = T.find(t => t.name === S.table);
