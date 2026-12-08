@@ -15,7 +15,7 @@ Rules (agreed with the PI, December 2026):
 """
 import numpy as np
 from scipy.optimize import lsq_linear
-from .effort import WEEKS_PER_YEAR, SMALL_FTE, SMALL_STEP, DEFAULT_STEP, week_index, compute, mround
+from .effort import WEEKS_PER_YEAR, SMALL_FTE, SMALL_STEP, DEFAULT_STEP, Item, week_index, weeks_mask, segments_of, compute, mround
 
 WEEKS_STEP = 0.1          # chosen weeks are rounded to a tenth of a week
 PREFER = 1e-3             # how much the middles and equal shares count against the targets
@@ -42,11 +42,10 @@ def leaves_of(items):
 
 def year_fractions(leaves, n_years):
     """For each leaf, the share of its timeline's weeks in each year (as in the effort engine)."""
-    n_w, ww = WEEKS_PER_YEAR * n_years, np.arange(WEEKS_PER_YEAR * n_years)
     has = lambda i: i['start_year'] and i['start_week'] and i['end_year'] and i['end_week']
-    qs = np.array([week_index((i['start_year'], i['start_week'])) if has(i) else -1 for i in leaves], int)
-    qe = np.array([week_index((i['end_year'], i['end_week'])) if has(i) else -2 for i in leaves], int)
-    inside = (ww >= qs[:, None]) & (ww <= qe[:, None])
+    items = [Item('', start=(i['start_year'], i['start_week']) if has(i) else None, end=(i['end_year'], i['end_week']) if has(i) else None,
+                  parts=segments_of(i.get('segments'))) for i in leaves]
+    inside, qs, qe = weeks_mask(items, n_years)
     span = inside.sum(1)
     return np.divide(inside.reshape(len(leaves), n_years, WEEKS_PER_YEAR).sum(2), span[:, None],
                      out=np.zeros((len(leaves), n_years)), where=span[:, None] > 0)

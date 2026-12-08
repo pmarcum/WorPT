@@ -16,7 +16,7 @@ timeline and FTE with no people of its own.
 import dataclasses, json, math, os, pathlib, re
 from decimal import Decimal, ROUND_HALF_UP
 import numpy as np
-from .effort import Check, compute, label_tree, mround, TEAM, WEEKS_PER_YEAR, WEEKS_PER_QUARTER, week_index, SMALL_FTE, SMALL_STEP, DEFAULT_STEP
+from .effort import Check, compute, label_tree, mround, parts_note, TEAM, WEEKS_PER_YEAR, WEEKS_PER_QUARTER, week_index, SMALL_FTE, SMALL_STEP, DEFAULT_STEP
 
 TEMPLATE_DIR = pathlib.Path(os.environ.get('WORPT_TEMPLATES') or pathlib.Path(__file__).resolve().parents[2] / 'latexTableTemplates')
 ROUND_DOLLARS = 5
@@ -230,6 +230,7 @@ def prepare(p):
         row = dict(kind=('goal', 'task', 'subtask')[min(depth, 2)], label=lab, title=it.title, short=one_line(it.short_title or it.title),
                    has_children=bool(it.children),
                    start=r['items'][lab]['start'], end=r['items'][lab]['end'], fte=[fixed(v, 2) for v in r['items'][lab]['fte']],
+                   parts=r['items'][lab].get('parts'), note=parts_note(it),            # a timeline in several parts
                    lead=None, experts=[])
         if depth and not it.children:
             k = leaf_idx[lab]
@@ -444,7 +445,8 @@ def tasks_anonymous(c):
         quarter = lambda yw: (yw[0], (yw[1] - 1) // WEEKS_PER_QUARTER + 1) if yw else ('', '')     # the quarter a week falls in
         (sy, sq), (fy, fq) = quarter(row['start']), quarter(row['end'])
         s = jrep(task, '[INSERTTASKID]', row['label'])
-        for k, v in (('[INSERTTASKTITLE]', row['title']), ('[INSERTLEADROLE]', lead), ('[INSERTEXPERTISEROLE]', experts),
+        title = row['title'] + (f' ({row["note"]})' if row['note'] else '')      # first start to last finish: say it has gaps
+        for k, v in (('[INSERTTASKTITLE]', title), ('[INSERTLEADROLE]', lead), ('[INSERTEXPERTISEROLE]', experts),
                      ('[INSERTSTARTYEAR]', sy), ('[INSERTSTARTQTR]', sq), ('[INSERTFINISHYEAR]', fy), ('[INSERTFINISHQTR]', fq)):
             s = jrep(s, k, v)
         out.append(s)
@@ -564,8 +566,8 @@ def schedule(c):
         if not row['start'] or not row['end']: return tp['empty'] * (n * slices)
         filled = tp['parent_filled'] if grid and row['has_children'] else tp['filled']   # a task with subtasks spans theirs
         slice_of = lambda w: (w // WEEKS_PER_YEAR) * slices + (w % WEEKS_PER_YEAR) * slices // WEEKS_PER_YEAR   # the slice a week falls in
-        q0, q1 = slice_of(week_index(row['start'])), slice_of(week_index(row['end']))
-        return ''.join(filled if q0 <= q <= q1 else tp['empty'] for q in range(n * slices))
+        spans = [(slice_of(week_index(a)), slice_of(week_index(b))) for a, b in (row['parts'] or [(row['start'], row['end'])])]
+        return ''.join(filled if any(q0 <= q <= q1 for q0, q1 in spans) else tp['empty'] for q in range(n * slices))   # each part
     if grid:
         r, members = c['r'], {pid: c['people'][pid]['m'] for pid in order}
         leaf = {lab: k for k, lab in enumerate(r['leaf_labels'])}
@@ -950,7 +952,7 @@ def template_settings(name):
 def table_settings():
     """{'worpt': [the document-wide settings], table name: [its settings], ...}: each setting a dict of name, line (to
     copy, with its default), default, choices (or None), about, group and where ('preamble' or 'block': in the table's
-    paste-in block, after its \input line). Read fresh each time (the files change with an update)."""
+    paste-in block, after its \\input line). Read fresh each time (the files change with an update)."""
     g = json.loads((TEMPLATE_DIR / 'table_settings.json').read_text())
     out = {'worpt': [dict(name=x['name'], line=x['line'], default=x.get('default', ''), choices=x.get('choices'), about=x['about'],
                           group=x['group'], where='preamble') for x in g['preamble']]}

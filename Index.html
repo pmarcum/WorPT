@@ -67,6 +67,8 @@ input:disabled,select:disabled,textarea:disabled{opacity:.6}
 .tabs .undo .btn.freeze.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .tabs .undo .btn.freeze.on:disabled{opacity:1}
 .steps{position:relative}
+.segpart{display:inline-flex;align-items:center;gap:2px;padding:1px 2px 1px 8px;border:1px solid var(--border2);border-radius:12px;font-family:var(--mono);font-size:11px}
+.segpart .x{background:none;border:0;cursor:pointer;color:var(--muted);min-height:0;padding:0 4px}
 #week-guide{position:fixed;width:0;border-left:1px dashed rgba(15,118,110,.7);pointer-events:none;z-index:30}
 #week-guide span{position:absolute;top:2px;left:4px;font-family:var(--mono);font-size:10px;background:var(--accent);color:#fff;padding:1px 5px;border-radius:3px;white-space:nowrap}
 .unitline{margin:0 0 10px;padding:7px 10px;border-left:3px solid var(--accent);background:rgba(15,118,110,.06);font-size:13px}
@@ -993,6 +995,17 @@ const LEVEL = ['Task category', 'Task', 'Subtask'];
 const WEEKS = 52;                                     // a timeline year: 52 weeks, 13 to a quarter
 const wIndex = (y, w) => (y && w) ? (y - 1) * WEEKS + (w - 1) : null;
 const yw = i => [Math.floor(i / WEEKS) + 1, i % WEEKS + 1];
+// An item's timeline as its parts, [[first week, last week], ...] counted from 0 (one part: start to end; none: []).
+function segsOf(it) {
+  if (it.segments) { try { return JSON.parse(it.segments).map(([a, b]) => [wIndex(a[0], a[1]), wIndex(b[0], b[1])]); } catch (e) { /* as one */ } }
+  const s = wIndex(it.start_year, it.start_week), e = wIndex(it.end_year, it.end_week);
+  return s == null || e == null ? [] : [[s, e]];
+}
+// Saves an item's timeline as these parts (the server puts them in order and merges any that overlap or touch).
+function saveSegs(it, segs) {
+  return change('updateItem', it.id, segs.length ? { version: it.version, segments: segs.map(([a, b]) => [yw(a), yw(b)]) }
+    : { version: it.version, start_year: null, start_week: null, end_year: null, end_week: null });
+}
 const qOf = w => Math.floor((w - 1) / 13) + 1;
 const ywText = i => { const [y, w] = yw(i); return 'Y' + y + ' W' + w; };
 // The calendar's lines, for w whole pixels a week, so each line falls on a pixel: years, quarters, months, weeks.
@@ -1067,12 +1080,15 @@ function viewPlan() {
     let s, e;
     if (leaf) { s = wIndex(it.start_year, it.start_week); e = wIndex(it.end_year, it.end_week); }
     else { const c = P.computed.items[it.id] || {}; s = c.start ? wIndex(c.start[0], c.start[1]) : null; e = c.end ? wIndex(c.end[0], c.end[1]) : null; }
-    const kind = d === 0 ? 'cat' : leaf ? (d === 2 ? 'leaf sub' : 'leaf') + (S.barSel === it.id ? ' picked' : '') : 'parent';
+    const kind = d === 0 ? 'cat' : leaf ? (d === 2 ? 'leaf sub' : 'leaf') : 'parent';
     const chips = work.map(a => {
       const m = a.is_team ? null : memberById(a.member_id), u = m && isColl(m) ? 'all' : +a.unfunded || 0;   // unfunded weeks come on top
       return (a.is_team ? 'team' : (m || {}).short_id) + (a.is_lead ? '★' : '') + ' ' + (a.fill && !+a.weeks ? a.fill : wk(a.weeks) + 'w') + (u === 'all' ? ' (all unf.)' : u > 0 ? ' + ' + wk(u) + 'w unf.' : '');
     }).join(' · ');
-    const bar = s == null || e == null ? '' : '<span class="bar ' + kind + '" title="' + ywText(s) + ' – ' + ywText(e) + '" style="left:calc(' + (Math.min(s, NW - 1) / NW * 100) + '% + 1px);width:calc(' + ((Math.min(e, NW - 1) - Math.min(s, NW - 1) + 1) / NW * 100) + '% - 2px)">' + (iss.row[it.id] ? '<i class="bmark' + amber('r:' + it.id) + '"' + tip(iss.row[it.id]) + '></i>' : '') + (!cols && leaf ? esc(chips) : '') + '</span>';
+    const parts = leaf ? segsOf(it) : s == null || e == null ? [] : [[s, e]];          // a timeline in parts: a bar for each
+    const bar = parts.map(([s, e], k) => '<span class="bar ' + kind + (leaf && S.barSel === it.id && (S.barSeg === k || parts.length === 1) ? ' picked' : '') + '" data-seg="' + k + '" title="' + ywText(s) + ' – ' + ywText(e) +
+      (parts.length > 1 ? ' (part ' + (k + 1) + ' of ' + parts.length + ')' : '') + '" style="left:calc(' + (Math.min(s, NW - 1) / NW * 100) + '% + 1px);width:calc(' + ((Math.min(e, NW - 1) - Math.min(s, NW - 1) + 1) / NW * 100) + '% - 2px)">' +
+      (k === 0 && iss.row[it.id] ? '<i class="bmark' + amber('r:' + it.id) + '"' + tip(iss.row[it.id]) + '></i>' : '') + (k === 0 && !cols && leaf ? esc(chips) : '') + '</span>').join('');
     const colCells = !cols ? '' : P.members.map((m, i) => {
       if (!leaf) {
         if (d === 0) return '<span data-col="' + i + '" class="pin"' + pin(i) + '></span>';
@@ -1183,9 +1199,16 @@ function viewItem(n, nodes) {
   const wbox = (field, v) => '<span class="muted">week</span><input type="text" inputmode="numeric" data-num="dec" data-type="int" style="width:44px" data-save="item:' + it.id + ':' + field + '" data-version="' + it.version +
     '" value="' + (v || '') + '" placeholder="1–52" aria-label="' + field.replace('_', ' ') + '"><span class="muted" style="min-width:24px">' + (v ? 'Q' + qOf(v) : '') + '</span>';
   // the timeline on one line, with + Subtask (a task) at its end
-  html += '<div class="row timeline"><span class="muted">Timeline' + info(HELP.timeline) + '</span><span class="muted">from</span>' + ysel('start_year', it.start_year) + wbox('start_week', it.start_week) +
-    '<span class="muted">to</span>' + ysel('end_year', it.end_year) + wbox('end_week', it.end_week) +
-    (d === 1 ? '<button type="button" title="Add a subtask under this task; its weeks then go in the subtasks." class="btn" data-act="addSub" style="margin-left:auto">+ Subtask</button>' : '') + '</div>';
+  const segs = segsOf(it), sub = d === 1 ? '<button type="button" title="Add a subtask under this task; its weeks then go in the subtasks." class="btn" data-act="addSub" style="margin-left:auto">+ Subtask</button>' : '';
+  const repeat = segs.length && segs[0][0] % WEEKS <= segs[0][1] % WEEKS && Math.floor(segs[0][0] / WEEKS) === Math.floor(segs[0][1] / WEEKS) && ny > 1 ?
+    '<button type="button" class="btn" data-act="repeatYearly" title="Copy the first part into the same weeks of every year (for a yearly event such as a workshop); the weeks of effort are then spread over all of them.">Repeat each year</button>' : '';
+  if (segs.length > 1) {                                        // a timeline in parts: listed, each one removable
+    html += '<div class="row timeline" style="flex-wrap:wrap"><span class="muted">Timeline' + info(HELP.timeline) + '</span><span class="muted">in ' + segs.length + ' parts:</span>' +
+      segs.map(([a, b], k) => '<span class="segpart">' + esc(ywText(a) + ' – ' + ywText(b)) + '<button type="button" class="x" data-delseg="' + k + '" title="Take this part off the timeline">✕</button></span>').join('') + repeat + sub + '</div>';
+  } else {
+    html += '<div class="row timeline"><span class="muted">Timeline' + info(HELP.timeline) + '</span><span class="muted">from</span>' + ysel('start_year', it.start_year) + wbox('start_week', it.start_week) +
+      '<span class="muted">to</span>' + ysel('end_year', it.end_year) + wbox('end_week', it.end_week) + repeat + sub + '</div>';
+  }
   const work = P.assignments.filter(a => a.item_id === it.id).sort((a, b) => a.position - b.position || a.id - b.id);
   const named = new Set(work.filter(a => !a.is_team).map(a => a.member_id));
   const unnamed = P.members.filter(m => !named.has(m.id));
@@ -1219,7 +1242,7 @@ const HELP = {
   short: 'The schedule and task management tables keep each title to one line: they show the short title when there is one, otherwise the title, cut short with "…" if it is too long for the line. The plan shows it too; hover over a title there to see the full title.',
   description: 'For your team only: it shows when you hover over the title in the plan (a dotted underline marks titles that have one), and is never printed in the tables. ' +
     'The one exception is a paper (an item titled "Paper: title"): its description is printed after its title in the list of planned papers (\\listplannedpapers). It is LaTeX, like the titles.',
-  timeline: 'Or drag its bar on the calendar (click the bar and press Delete to remove it). A year has 52 weeks: Q1 is weeks 1–13, Q2 14–26, Q3 27–39, Q4 40–52.',
+  timeline: 'Or drag its bar on the calendar (click the bar and press Delete to remove it). Drag across an empty stretch of the row to add another part (for a yearly workshop, say); parts that overlap or touch become one. Its weeks of effort are spread evenly over every week its parts cover. A year has 52 weeks: Q1 is weeks 1–13, Q2 14–26, Q3 27–39, Q4 40–52.',
   get weeks() { return 'Each person\'s effort on this item paid by this proposal, in weeks (a collaborator\'s weeks are all unfunded). The green figure beside it is those weeks in FTE, counted over the whole item (weeks ÷ ' + ((S.P && S.P.proposal.weeks_per_fte) || 52) + '), updated as you type; the panel below the calendar shows how it lands in each year once saved.\n\n' + HELP.fill; },
   target: 'Optional: the funded FTE you have money for, for this person in this year (usually from the budget). Fill ? weeks chooses the weeks of the boxes holding ? so each person\'s funded FTE meets these targets. A target counts as met when the funded FTE, rounded as in the tables, equals it. A cell outlined in amber is short of its target; outlined in purple, over it; hover for the gap. Collaborators are always unfunded, so they have no target. Unfunded weeks are not counted against a target.',
   fill: 'A weeks box takes one of three things:\n• 3: three funded weeks, kept as typed.\n• ?: Fill chooses the funded weeks.\n• ?5-10: Fill chooses from 5 to 10 funded weeks (for the whole item).\nFill aims for each person\'s funded FTE targets; the weeks it chooses show in amber, and the ? comes back when you click in the box. Unfunded weeks stay as typed, on top. Until Fill is run, a ? counts as 0 weeks.',
@@ -1615,8 +1638,24 @@ const ACTIONS = {
     await api('saveSnapshot', S.pid, $('#snap-name').value);
     S.snaps = null; toast('Snapshot saved.', true); render();
   }),
+  repeatYearly: () => attempt(async () => {
+    const it = S.P.items.find(i => i.id === S.open); if (!it) return;
+    const [a, b] = segsOf(it)[0], y0 = Math.floor(a / WEEKS), ny = S.P.proposal.n_years;
+    await saveSegs(it, segsOf(it).concat(Array.from({ length: ny }, (_, y) => [a + (y - y0) * WEEKS, b + (y - y0) * WEEKS])));
+  }),
   deleteTimeline: () => attempt(async () => {
     const it = S.P.items.find(i => i.id === S.barSel); if (!it || it.start_year == null) { unpickBar(); return; }
+    const segs = segsOf(it);
+    const pick = S.barSeg;
+    if (segs.length > 1 && pick != null && segs[pick]) {                  // one part of several: only that part goes
+      const [a, b] = segs[pick];
+      const ok = await ask('Take this part off the timeline?', 'The part ' + ywText(a) + ' – ' + ywText(b) + ' of ' + labelOf(it.id) + ' "' + (it.title || '(untitled)') + '" is taken off the calendar; ' +
+        'its other ' + (segs.length - 1) + ' part' + (segs.length > 2 ? 's stay' : ' stays') + ', and its weeks are spread over them. Undo (' + KEYS.undo + ') takes it back.', [['OK', true, 'danger']]);
+      if (!ok) return;
+      S.barSel = null; S.barSeg = null;
+      await saveSegs(it, segs.filter((_, k) => k !== pick));
+      return;
+    }
     const when = span([it.start_year, it.start_week], [it.end_year, it.end_week]);
     const ok = await ask('Delete this timeline?', 'The bar of ' + labelOf(it.id) + ' "' + (it.title || '(untitled)') + '" (' + when + ') is taken off the calendar. ' +
       'Its people and weeks stay, but until it has a timeline again its weeks are not counted in any year (Checks lists it). Drag across its row to draw a new bar.', [['OK', true, 'danger']]);
@@ -1671,25 +1710,29 @@ function startDrag(ev, tl) {
   if (ev.button !== 0) return;
   const id = +tl.dataset.tl, it = S.P.items.find(i => i.id === id), NQ = S.P.proposal.n_years * WEEKS, r = tl.getBoundingClientRect();
   const qAt = x => Math.max(0, Math.min(NQ - 1, Math.floor((x - r.left) / r.width * NQ)));      // the week under the pointer
-  const q = qAt(ev.clientX), s = wIndex(it.start_year, it.start_week), e = wIndex(it.end_year, it.end_week);
-  const mode = barZone(ev, tl) || 'draw', old = tl.querySelector('.bar');
-  let bar = old;
-  if (mode === 'draw') { bar = document.createElement('span'); bar.className = 'bar leaf'; bar.hidden = true; tl.appendChild(bar); }   // the old bar stays until OK
-  DRAG = { id, it, NQ, qAt, mode, a: q, x0: ev.clientX, moved: mode !== 'draw', old, s0: s, e0: e, s: mode === 'draw' ? q : s, e: mode === 'draw' ? q : e, bar };
+  const q = qAt(ev.clientX), zone = barZone(ev, tl), mode = zone ? zone.zone : 'draw', k = zone ? zone.k : null;
+  const segs = segsOf(it), [s, e] = k != null ? segs[k] : [null, null];
+  let bar = zone ? zone.bar : null;
+  if (mode === 'draw') { bar = document.createElement('span'); bar.className = 'bar leaf'; bar.hidden = true; tl.appendChild(bar); }   // a new part, beside any there
+  DRAG = { id, it, NQ, qAt, mode, k, segs, a: q, x0: ev.clientX, moved: mode !== 'draw', s0: s, e0: e, s: mode === 'draw' ? q : s, e: mode === 'draw' ? q : e, bar };
   if (DRAG.moved) placeBar();
   ev.preventDefault();
   try { tl.setPointerCapture(ev.pointerId); } catch (err) { /* older browsers: the drag still works inside the row */ }
 }
-/** Where the pointer is on a bar: near either end (within 16 pixels, or a third of a short bar) resizes, the rest moves. */
+/** Which bar (part of the timeline) the pointer is on, and where: near either end (within 16 pixels, or a third of a
+ *  short bar) resizes, the rest moves; null when on none (a drag there draws a new part). */
 function barZone(ev, tl) {
-  const bar = tl.querySelector('.bar'); if (!bar) return null;
-  const r = bar.getBoundingClientRect(), x = ev.clientX, grip = Math.min(16, r.width / 3);
-  if (x < r.left - 6 || x > r.right + 6) return null;
-  return x - r.left <= grip ? 'start' : r.right - x <= grip ? 'end' : 'move';
+  const x = ev.clientX;
+  for (const bar of tl.querySelectorAll('.bar[data-seg]')) {
+    const r = bar.getBoundingClientRect(), grip = Math.min(16, r.width / 3);
+    if (x < r.left - 6 || x > r.right + 6) continue;
+    return { bar, k: +bar.dataset.seg, zone: x - r.left <= grip ? 'start' : r.right - x <= grip ? 'end' : 'move' };
+  }
+  return null;
 }
 function hoverBar(ev, tl) {
-  const z = barZone(ev, tl);
-  tl.style.cursor = z === 'start' || z === 'end' ? 'ew-resize' : z === 'move' ? 'grab' : 'crosshair';
+  const z = barZone(ev, tl), zone = z && z.zone;
+  tl.style.cursor = zone === 'start' || zone === 'end' ? 'ew-resize' : zone === 'move' ? 'grab' : 'crosshair';
 }
 function placeBar() {
   const d = DRAG;
@@ -1700,7 +1743,7 @@ function moveDrag(ev) {
   const d = DRAG; if (!d) return;
   if (!d.moved) {                                                    // not yet a drag: a click so far
     if (Math.abs(ev.clientX - d.x0) < DRAW_PX) return;
-    d.moved = true; d.bar.hidden = false; if (d.old) d.old.classList.add('replaced');
+    d.moved = true; d.bar.hidden = false;
   }
   const q = d.qAt(ev.clientX);
   if (d.mode === 'draw') { d.s = Math.min(d.a, q); d.e = Math.max(d.a, q); }
@@ -1714,17 +1757,16 @@ function endDrag() {
   if (!d) return;
   if (!d.moved) { d.bar.remove(); return; }                          // a click beside the bar (or on an empty row): nothing changes
   S.barSel = d.id; S.sel = d.id;                                     // the bar just clicked or dragged is the one Delete removes
+  S.barSeg = d.mode === 'draw' ? null : d.k;
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   if (d.s === d.s0 && d.e === d.e0) { render(); return; }            // nothing changed: put the bar back as it was
-  const [sy, sw] = yw(d.s), [ey, ew] = yw(d.e);
-  const save = () => attempt(() => change('updateItem', d.id, { version: d.it.version, start_year: sy, start_week: sw, end_year: ey, end_week: ew }));
-  if (d.mode !== 'draw' || d.s0 == null) { save(); return; }
-  ask('Replace this bar?', 'The bar of ' + labelOf(d.id) + ' "' + (d.it.title || '(untitled)') + '" (' + span(yw(d.s0), yw(d.e0)) + ') is replaced by ' +
-    span(yw(d.s), yw(d.e)) + '. Undo (' + KEYS.undo + ') takes it back.', [['OK', true, 'primary']]).then(ok => { if (ok) save(); else render(); });
+  // drawn across an empty stretch: one more part (merged with any it overlaps or touches); dragged: that part changed
+  const segs = d.mode === 'draw' ? d.segs.concat([[d.s, d.e]]) : d.segs.map((p, k) => k === d.k ? [d.s, d.e] : p);
+  attempt(() => saveSegs(d.it, segs));
 }
 
 // ── a clicked bar: Delete (or Backspace) removes it, once OK is pressed ─────────────────────────────────────────
-function unpickBar() { S.barSel = null; document.querySelectorAll('.bar.picked').forEach(b => b.classList.remove('picked')); }
+function unpickBar() { S.barSel = null; S.barSeg = null; document.querySelectorAll('.bar.picked').forEach(b => b.classList.remove('picked')); }
 document.addEventListener('pointerdown', ev => {                    // a click anywhere else lets go of the bar (without redrawing the page)
   if (S.barSel != null && !ev.target.closest('.tl.leaf[data-tl="' + S.barSel + '"]')) unpickBar();
 }, true);
@@ -1783,6 +1825,10 @@ function wire() {
     try { await navigator.clipboard.writeText(b.dataset.copyline); toast('Line copied.', true); } catch (e) { showError(e); }
   });
   app.querySelectorAll('[data-textcancel]').forEach(b => b.onclick = () => { S.textEdit = null; render(); });
+  app.querySelectorAll('[data-delseg]').forEach(b => b.onclick = () => {           // one part of a timeline, from the task's panel
+    const it = S.P.items.find(i => i.id === S.open); if (!it) return;
+    S.barSel = it.id; S.barSeg = +b.dataset.delseg; ACTIONS.deleteTimeline();
+  });
   app.querySelectorAll('[data-textsave]').forEach(b => b.onclick = () => saveText(b.dataset.textsave));
   app.querySelectorAll('[data-textreset]').forEach(b => b.onclick = async () => {
     if (await ask('Back to the original?', 'This drops the edit for every work plan.', [['Back to the original', 'yes', 'primary']]) === 'yes') saveText(b.dataset.textreset, true);

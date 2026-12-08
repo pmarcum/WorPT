@@ -15,6 +15,7 @@ Rules (see the WorPT design decisions):
 Nothing is dropped silently: anything incomplete is reported in `checks`, and so is anyone over full time (warnings only).
 """
 from dataclasses import dataclass, field
+import json
 import numpy as np
 
 TEAM = 'team'
@@ -61,6 +62,43 @@ class Item:
     start: tuple | None = None   # (year, week), both counted from 1; week 1 to 52
     end: tuple | None = None
     assignments: list = field(default_factory=list)
+    parts: list | None = None    # several stretches of time, [((year, week), (year, week)), ...] (start and end are the
+                                 # first's start and the last's end); None: one stretch, start to end
+
+
+def weeks_mask(items, n_years):
+    """(items x weeks) True where an item's timeline (each of its parts) covers a week; and each item's first and last
+    week (-1 and -2 when it has no timeline)."""
+    n_w = WEEKS_PER_YEAR * n_years
+    qs = np.array([week_index(it.start) if it.start else -1 for it in items], int)
+    qe = np.array([week_index(it.end) if it.end else -2 for it in items], int)
+    ww = np.arange(n_w)
+    inside = (ww >= qs[:, None]) & (ww <= qe[:, None])
+    for k, it in enumerate(items):
+        if it.parts and it.start and it.end:
+            inside[k] = np.any([(ww >= week_index(a)) & (ww <= week_index(b)) for a, b in it.parts], axis=0)
+    return inside, qs, qe
+
+
+def segments_of(text):
+    """An item's parts as stored (JSON, [[[year, week], [year, week]], ...]; '' for one stretch): [((y, w), (y, w)), ...],
+    or None for one stretch (or nothing readable)."""
+    if not text: return None
+    try:
+        v = json.loads(text) if isinstance(text, str) else text
+        out = [(tuple(int(x) for x in a), tuple(int(x) for x in b)) for a, b in v]
+    except (ValueError, TypeError):
+        return None
+    return out if len(out) > 1 else None
+
+
+def parts_note(it):
+    """What the task lists say after an item's title when its timeline is in several parts: "yearly" (one part a year,
+    the same weeks, in years one after another) or "3 parts"; '' for one stretch."""
+    if not it.parts or len(it.parts) < 2: return ''
+    ys = [a[0] for a, b in it.parts]
+    yearly = all(a[0] == b[0] for a, b in it.parts) and len({(a[1], b[1]) for a, b in it.parts}) == 1 and ys == list(range(ys[0], ys[0] + len(ys)))
+    return 'yearly' if yearly else f'{len(it.parts)} parts'
 
 
 @dataclass
@@ -121,12 +159,9 @@ def compute(members, goals, n_years, weeks_per_fte=52, rounding='nearest'):
         if d == 0 and not it.children:
             checks.append(Check('fix', lab, 'task category has no tasks'))
 
-    # Year fractions per leaf, from the weeks of its timeline that fall in each year.
+    # Year fractions per leaf, from the weeks of its timeline (each of its parts) that fall in each year.
     n_w = WEEKS_PER_YEAR * n_years
-    qs = np.array([week_index(it.start) if it.start else -1 for _, it in leaves])
-    qe = np.array([week_index(it.end) if it.end else -2 for _, it in leaves])
-    ww = np.arange(n_w)
-    inside = (ww >= qs[:, None]) & (ww <= qe[:, None])
+    inside, qs, qe = weeks_mask([it for _, it in leaves], n_years)
     span = inside.sum(1)
     frac = np.divide(inside.reshape(len(leaves), n_years, WEEKS_PER_YEAR).sum(2), span[:, None], out=np.zeros((len(leaves), n_years)), where=span[:, None] > 0)
     for (lab, it), s, e in zip(leaves, qs, qe):
@@ -160,7 +195,7 @@ def compute(members, goals, n_years, weeks_per_fte=52, rounding='nearest'):
     U[collab] = W[collab]                      # collaborators: always 100% unfunded
 
     # More weeks of effort on an item than its timeline has weeks: more than full time on it.
-    length = np.where((qs >= 0) & (qe >= qs), qe - qs + 1, 0)
+    length = np.where((qs >= 0) & (qe >= qs), inside.sum(1), 0)                     # the weeks its parts cover
     for li, pi in zip(*np.nonzero((W.T > length[:, None]) & (length[:, None] > 0))):
         checks.append(Check('fix', leaves[li][0], f'{ids[pi]} has {W[pi, li]:g} weeks of effort on a {length[li]}-week timeline, more than full time', ids[pi]))
 
@@ -194,7 +229,8 @@ def compute(members, goals, n_years, weeks_per_fte=52, rounding='nearest'):
             if node['end'] is not None: p['end'] = node['end'] if p['end'] is None else max(p['end'], node['end'])
     for lab, d, it, parent in tree:
         n = by_label[lab]
-        items[lab] = dict(title=it.title, depth=d, parent=parent, fte=n['fte'], start=year_week(n['start']), end=year_week(n['end']))
+        items[lab] = dict(title=it.title, depth=d, parent=parent, fte=n['fte'], start=year_week(n['start']), end=year_week(n['end']),
+                          parts=[list(p) for p in it.parts] if it.parts and not it.children else None)
     return dict(ids=ids, person_year=person_year, person_total=person_total,
                 project_total=np.round(person_total.sum(0), 10), items=items,
                 leaf_labels=[lab for lab, _ in leaves], year_fraction=frac, weeks=W, unfunded_weeks=U, checks=checks)

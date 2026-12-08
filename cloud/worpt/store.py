@@ -22,7 +22,7 @@ Who may do what (agreed 5 November 2026):
 import contextlib, datetime, json, re, secrets, sqlite3
 from .tables import numbered_roles
 from .model import Person, Assignment, Item, Proposal, TravelCosts, NonlaborItem
-from .effort import WEEKS_PER_YEAR, WEEKS_PER_QUARTER, from_total
+from .effort import WEEKS_PER_YEAR, WEEKS_PER_QUARTER, from_total, week_index, year_week, segments_of
 from . import fill as fillplan
 from .tables import table_texts as original_texts, unpaired_braces
 
@@ -80,7 +80,7 @@ EDITABLE = dict(
     people=('email', 'first', 'middle', 'last', 'prefix', 'suffix', 'institution', 'position', 'us', 'expertise', 'pronoun'),
     proposals=('title', 'program', 'n_years', 'rounding', 'travel', 'macros'),
     members=('role', 'is_lead', 'fte_accuracy', 'bio_summary', 'task_summary', 'trips', 'other_months', 'tag', 'targets'),   # short_id follows the role
-    items=('title', 'short_title', 'description', 'start_year', 'start_week', 'end_year', 'end_week'),
+    items=('title', 'short_title', 'description', 'start_year', 'start_week', 'end_year', 'end_week', 'segments'),
     assignments=('member_id', 'is_team', 'is_lead', 'weeks', 'unfunded', 'fill'),
     nonlabor=('item', 'amounts'))
 JSON_COLS = {'travel', 'trips', 'other_months', 'amounts', 'targets'}
@@ -100,11 +100,32 @@ ADDED_COLUMNS = [('people', 'expertise', "TEXT NOT NULL DEFAULT ''"), ('people',
                  ('members', 'targets', "TEXT NOT NULL DEFAULT '[]'"),        # per year: the funded FTE that Fill aims for (null: none that year)
                  ('assignments', 'fill', "TEXT NOT NULL DEFAULT ''"),        # '' (weeks as typed), '?' or '?5-10': weeks for Fill to choose
                  # the tables marked as reviewed: by whom, when, and the plan's newest change then (a later change: not reviewed)
-                 ('proposals', 'macros', "TEXT NOT NULL DEFAULT ''"),       # the proposal's own LaTeX commands, for the table previews
+                 ('proposals', 'macros', "TEXT NOT NULL DEFAULT ''"),
+                 ('items', 'segments', "TEXT NOT NULL DEFAULT ''"),        # a timeline in several parts (JSON); '': one, start to end       # the proposal's own LaTeX commands, for the table previews
                  ('proposals', 'reviewed_change', 'INTEGER'), ('proposals', 'reviewed_by', 'TEXT'), ('proposals', 'reviewed_at', 'TEXT')]
 TAG_MAX = 6                      # a team member's tag is at most this many characters, to keep table columns narrow
 ID_TABLES = ('people', 'members', 'items', 'assignments', 'nonlabor')      # numbered rows; a number is never used twice
 TIMELINE = ('start_year', 'start_week', 'end_year', 'end_week')
+def segments_spec(value):
+    """A timeline in several parts, as given ([[[year, week], [year, week]], ...], or the same as JSON), tidied: in order,
+    each start before its end, and parts that overlap or touch merged into one (the same weeks are never counted twice).
+    [((y, w), (y, w)), ...]; empty for no timeline."""
+    if isinstance(value, str): value = json.loads(value) if value.strip() else []
+    try:
+        parts = [(week_index((int(a[0]), int(a[1]))), week_index((int(b[0]), int(b[1]))), a, b) for a, b in value or []]
+    except (TypeError, ValueError, IndexError):
+        raise WorptError('A timeline part is a start and an end, each a year and a week.', 'invalid')
+    for s, e, a, b in parts:
+        if int(a[0]) < 1 or int(b[0]) < 1: raise WorptError('Years are counted from 1.', 'invalid')
+        if not (1 <= int(a[1]) <= WEEKS_PER_YEAR and 1 <= int(b[1]) <= WEEKS_PER_YEAR): raise WorptError(f'Weeks are 1 to {WEEKS_PER_YEAR}.', 'invalid')
+        if e < s: raise WorptError('A part of the timeline ends before it starts.', 'invalid')
+    merged = []
+    for s, e, _, _ in sorted(parts):
+        if merged and s <= merged[-1][1] + 1: merged[-1][1] = max(merged[-1][1], e)
+        else: merged.append([s, e])
+    return [(year_week(s), year_week(e)) for s, e in merged]
+
+
 FILL_FORMS = 'a number of weeks, ? (WorPT chooses) or a range such as ?5-10 (WorPT chooses from 5 to 10 weeks)'
 
 
@@ -712,8 +733,8 @@ class Store:
                 self.log(db, user, proposal_id, 'assignments', a['id'], 'move', a, self.get(db, 'assignments', a['id'], 'assignment'))
             else:
                 self.delete_row(db, user, 'assignments', a['id'], proposal_id, 'assignment')
-        timeline = {k: parent[k] for k in TIMELINE}
-        self.update_row(db, user, 'items', parent['id'], parent['version'], dict.fromkeys(timeline), proposal_id, 'item')
+        timeline = {k: parent[k] for k in TIMELINE + ('segments',)}
+        self.update_row(db, user, 'items', parent['id'], parent['version'], dict(dict.fromkeys(TIMELINE), segments=''), proposal_id, 'item')
         if move['destination'] == 'new_child' and child['start_year'] is None and child['end_year'] is None:    # a child with its own timeline keeps it
             child = self.update_row(db, user, 'items', child['id'], child['version'], timeline, proposal_id, 'item')
         return child
@@ -723,6 +744,12 @@ class Store:
             it = self.get(db, 'items', item_id, 'item')
             self.proposal(db, user, it['proposal_id'], change=True)
             f = dict(fields)
+            if 'segments' in f:                                       # the timeline in parts: its span kept as start and end
+                parts = segments_spec(f['segments'])
+                (sy, sw), (ey, ew) = (parts[0][0], parts[-1][1]) if parts else ((None, None), (None, None))
+                f.update(start_year=sy, start_week=sw, end_year=ey, end_week=ew,
+                         segments=json.dumps([[list(a), list(b)] for a, b in parts]) if len(parts) > 1 else '')
+            elif any(k in f for k in TIMELINE): f['segments'] = ''    # one timeline given: it replaces any parts
             if any(k in f for k in TIMELINE):
                 if self.depth(db, item_id) == 0: raise WorptError('A task category has no timeline of its own; give its tasks timelines.', 'invalid')
                 if self.has_children(db, item_id): raise WorptError("This task's timeline comes from its subtasks.", 'invalid')
@@ -1054,7 +1081,8 @@ class Store:
                     item_id[i['id']] = self.insert_row(db, user, 'items', dict(
                         id=own('items', i['id']), proposal_id=pid, parent_id=item_id.get(i['parent_id']), position=i['position'], title=i['title'],
                         short_title=i.get('short_title', ''), description=i.get('description', ''),     # older snapshots have neither of these
-                        start_year=i['start_year'], start_week=i['start_week'], end_year=i['end_year'], end_week=i['end_week']), pid)['id']
+                        start_year=i['start_year'], start_week=i['start_week'], end_year=i['end_year'], end_week=i['end_week'],
+                        segments=i.get('segments', '')), pid)['id']
                     pending.remove(i)
             for a in data['assignments']:
                 if a['item_id'] not in item_id or (not a['is_team'] and a['member_id'] not in member_id): continue
@@ -1291,7 +1319,7 @@ class Store:
             if act == 'insert': return f'adding {t}'
             if act == 'delete': return f'deleting {t}'
             if changed & {'parent_id', 'position'}: return f'moving {t}'
-            if changed & set(TIMELINE):
+            if changed & set(TIMELINE + ('segments',)):
                 return f'removing the bar of {t}' if a.get('start_year') is None else f'drawing the bar of {t}' if b.get('start_year') is None else f'changing the bar of {t}'
             if 'title' in changed: return f'renaming {quote(b.get("title", ""))}'
             if 'short_title' in changed: return f'changing the short title of {t}'
@@ -1337,7 +1365,8 @@ class Store:
                           bio_summary=m['bio_summary'], task_summary=m['task_summary'], trips=m['trips'],
                           other_months=m.get('other_months') or [], tag=m.get('tag') or '') for m in data['members']]
         nodes = {i['id']: Item(i['title'], short_title=i.get('short_title', ''), description=i.get('description', ''), start=(i['start_year'], i['start_week']) if i['start_year'] and i['start_week'] else None,
-                               end=(i['end_year'], i['end_week']) if i['end_year'] and i['end_week'] else None) for i in data['items']}
+                               end=(i['end_year'], i['end_week']) if i['end_year'] and i['end_week'] else None,
+                               parts=segments_of(i.get('segments'))) for i in data['items']}
         for a in data['assignments']:
             nodes[a['item_id']].assignments.append(Assignment('team' if a['is_team'] else short[a['member_id']], a['weeks'], a['unfunded'], a['is_lead'], filled=bool(a['fill'])))
         goals, order = [], {}
