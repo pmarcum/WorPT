@@ -662,8 +662,8 @@ def test_every_table_runs_over_pages_when_it_is_too_tall(name, plan, cls, tmp_pa
     assert not [l for l in log.splitlines() if l.startswith('!')], (name, cls)
     breaks = text.count('continued on next page')
     assert breaks >= 1 and text.count('(continued)') == breaks, (name, cls, breaks)
-    assert 'Overfull \\hbox' not in log and text.count('??') == (name == 'isANONnonlabor'), (name, cls)   # (its caption points to the
-    assert not outside_block(tmp_path, tmp_path / 'doc.pdf'), (name, cls)                    # travel table, not in this document)
+    assert 'Overfull \\hbox' not in log and '??' not in text, (name, cls)
+    assert not outside_block(tmp_path, tmp_path / 'doc.pdf'), (name, cls)
     if name == 'NOTANONhst': assert text.count('Program Admin PI') == 1                 # the program and PIs: first page only
 
 
