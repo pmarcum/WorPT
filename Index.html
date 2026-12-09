@@ -219,7 +219,8 @@ legend{font-size:11px;color:var(--muted);padding:0 4px}
 .rgrid .n .who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rgrid .c.over>span:first-child{color:var(--red);font-weight:700}
 .rgrid .hd{font-family:var(--mono);font-size:10px;color:var(--muted);padding:4px;text-align:right}
-.rgrid input.tgt{width:52px;padding:1px 4px;font-size:11px;text-align:right;flex-basis:100%;margin-left:auto;max-width:60px}
+.rgrid .tgtrow{flex-basis:100%;display:flex;justify-content:flex-end}   /* the target box on its own line, under the year's FTE */
+.rgrid input.tgt{width:52px;padding:1px 4px;font-size:11px;text-align:right;max-width:60px}
 .rgrid .c.short{box-shadow:inset 0 0 0 1px var(--accent2);background:rgba(180,83,9,.08)}     /* funded FTE under its target */
 .rgrid .c.above{box-shadow:inset 0 0 0 1px var(--parent);background:rgba(124,77,170,.08)}     /* funded FTE over its target */
 .fillnote{margin:10px 0 0;padding:8px 10px;border:1px solid var(--border2);border-radius:6px;font-size:12px}
@@ -1286,7 +1287,7 @@ function viewRipple() {
     const tip = (!all && v[0] > 1 + 1e-9 ? 'More than 1.0 FTE in this year. ' : '') + (t == null ? '' : 'Funded ' + f2(v[2]) + ' FTE, target ' + f2(t) + (miss ? ': ' + f2(Math.abs(v[2] - t)) + (miss === ' short' ? ' short' : ' over') : ': met') + '.');
     return '<span class="c' + (all ? ' all' : v[0] > 1 + 1e-9 ? ' over' : '') + miss + (S.lit[m.id + ':' + y] ? ' lit' : '') + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><span>' + f2(v[0]) + '</span>' +
       (v[1] > 0 ? '<span class="sub unf">' + f2(v[1]) + ' unf.</span>' : '') +
-      (all || isColl(m) ? '' : '<input type="text" inputmode="decimal" class="tgt" data-target="' + m.id + ':' + y + '" data-key="target:' + m.id + ':' + y + '" value="' + (t == null ? '' : esc(t)) + '" placeholder="target" aria-label="' + esc(personName(m)) + ' year ' + (y + 1) + ' funded FTE target">') + '</span>';
+      (all || isColl(m) ? '' : '<span class="tgtrow"><input type="text" inputmode="decimal" class="tgt" data-target="' + m.id + ':' + y + '" data-key="target:' + m.id + ':' + y + '" value="' + (t == null ? '' : esc(t)) + '" placeholder="target" aria-label="' + esc(personName(m)) + ' year ' + (y + 1) + ' funded FTE target"></span>') + '</span>';
   };
   const rows = P.members.map(m => {
     const r = c.people[m.id] || { per_year: [], total: [0, 0, 0] };
