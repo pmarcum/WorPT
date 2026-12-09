@@ -28,7 +28,7 @@ def test_each_entry_is_complete_and_the_preamble_ones_are_worpt_commands():
     for n, lst in out.items():
         for x in lst:
             assert x['about'].strip() and x['group'] in GUIDE['groups'] and x['where'] == ('preamble' if n == 'worpt' else 'block'), (n, x)
-            assert x['choices'] is None or (isinstance(x['choices'], list) and x['default'] in x['choices']), (n, x)
+            assert x['choices'] is None or (isinstance(x['choices'], list) and (x['default'] in x['choices'] or x['default'] == "each table's own")), (n, x)   # (\\WorkEffortUnits: none, so each table keeps its own)
     for x in out['worpt']:
         base = x['name'].lstrip('\\')
         assert re.search(r'\\(newcommand\\|newif\\if)' + re.escape(base) + r'\b', sty) or ('\\newcommand\\' + base + '[') in sty, x['name']

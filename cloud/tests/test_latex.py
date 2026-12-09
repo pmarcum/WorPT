@@ -456,6 +456,44 @@ def test_the_work_effort_tables_switch_between_months_and_fte(cls, preamble, fir
     assert not outside_block(tmp_path, tmp_path / 'doc.pdf'), cls
 
 
+UNIT_TABLES = ('isANONfte', 'isANONschedule', 'NOTANONhst', 'isANONworkEffort')
+
+
+@pytest.mark.parametrize('preamble, first, want', [('', '', ['FTE', 'FTE', 'FTE', 'months']),
+                                                   ('\\WorkEffortUnits{months}', '', ['months'] * 4),
+                                                   ('\\WorkEffortUnits{FTE}', '', ['FTE'] * 4),
+                                                   ('', '\\WorkEffortUnits{months}', ['months', 'FTE', 'FTE', 'months'])],
+                         ids=['each-its-own', 'preamble-months', 'preamble-FTE', 'one-table-months'])
+@pytest.mark.parametrize('cls', ['article', '{aastex702}'])
+def test_every_effort_table_follows_the_units_switch(cls, preamble, first, want, tmp_path):
+    """One switch for every table that shows effort: \\WorkEffortUnits in the preamble sets them all; with none, each keeps
+    its own default (FTE; months for the work-effort tables); written after one table's \\input it sets that table only,
+    and the next starts again from the preamble's. The headings and numbers follow (FTE with two decimals, months one)."""
+    if not works(cls): pytest.skip(f'{cls} does not work on this machine, even without WorPT')
+    if not shutil.which('pdftotext'): pytest.skip('pdftotext is not installed')
+    P = work_effort_plan(2)
+    out = build(P, list(UNIT_TABLES))
+    shutil.copy(TEMPLATE_DIR / 'worpt.sty', tmp_path)
+    blocks = []
+    for k, name in enumerate(UNIT_TABLES):
+        (tmp_path / f'{name}.tex').write_text(out[name])
+        block = re.sub(r'(\\input\{' + name + r'\}[^\n]*\n)', lambda m: m.group(1) + (first + '\n' if k == 0 else ''), paste_in(name), count=1)
+        blocks.append(block)
+    (tmp_path / 'doc.tex').write_text(documentclass(cls) + '\n' + paste_in('worpt') + preamble + '\n' + EDGES + '\\begin{document}\n' + front(cls) +
+                                      '\n\\clearpage\n'.join(blocks) + '\n\\end{document}\n')
+    log, text = compile_doc(tmp_path)
+    assert not [l for l in log.splitlines() if l.startswith('!')] and 'Overfull \\hbox' not in log and 'worpt Warning' not in log, cls
+    pages = [p for p in text.split('\f') if p.strip()]
+    marks = ((3, 'Table of work effort'), (0, 'Commitment ('), (1, 'Resource-loaded'), (2, 'Work Effort for All Members'))
+    owner = [next(k for k, mark in marks if mark in p) for p in pages]
+    page = {k: '\f'.join(p for p, o in zip(pages, owner) if o == k) for k in range(4)}
+    fte = re.compile(r'(?<![\d.])\d\.\d\d(?!\d)')          # FTEs have two decimals; months one
+    for k, units in enumerate(want):
+        heading = ('Commitment (%s)', 'Funded %s', '%s', 'Commitment (%s per year)')[k] % units
+        assert heading in page[k] and bool(fte.search(page[k])) == (units == 'FTE'), (UNIT_TABLES[k], units, page[k][:400])
+    assert not outside_block(tmp_path, tmp_path / 'doc.pdf'), cls
+
+
 @pytest.mark.parametrize('landscape', ['', '\\LandScapetrue'], ids=['portrait', 'landscape'])
 @pytest.mark.parametrize('cls', ['article', '{aastex702}', '[twocolumn]{aastex702}', 'revtex4-2'])
 def test_a_work_effort_table_for_a_large_team_runs_over_pages(cls, landscape, tmp_path):

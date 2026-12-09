@@ -10,6 +10,9 @@
 % ___________________________________________
 
 
+%---- FTE or months: FTE unless the preamble chose months (\WorkEffortUnits{months}); see worpt.sty
+\WorPTunitsFor{FTE}
+
 %---- table compactness controls
 \def\SpaceBetweenRows{1}      % vertical compactness of rows
 \def\SpaceBetweenColumns{5pt} % spacing between columns
@@ -65,7 +68,7 @@
 \setlength{\tabcolsep}{\SpaceBetweenColumns}}   % controls horizontal column separation/spacing
 \def\[INSERTFILENAME]Head{%
 \hline
-\multirow{2}{*}{\RoleLabelFontstyle{Role}} & \multicolumn{[INSERTLASTYEARPLUSONE]}{c|}{\CommitmentLabelFontstyle{Commitment (FTE)}}\\
+\multirow{2}{*}{\RoleLabelFontstyle{Role}} & \multicolumn{[INSERTLASTYEARPLUSONE]}{c|}{\CommitmentLabelFontstyle{Commitment (\WorkEffortUnitWords)}}\\
 
 %--- generate the lower column headers
 \cline{2-[INSERTLASTYEARPLUSTWO]}

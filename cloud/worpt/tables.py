@@ -232,6 +232,7 @@ def prepare(p):
         row = dict(kind=('goal', 'task', 'subtask')[min(depth, 2)], label=lab, title=it.title, short=one_line(it.short_title or it.title),
                    has_children=bool(it.children),
                    start=r['items'][lab]['start'], end=r['items'][lab]['end'], fte=[fixed(v, 2) for v in r['items'][lab]['fte']],
+                   fte_raw=[float(v) for v in r['items'][lab]['fte']],                  # (for its months)
                    parts=r['items'][lab].get('parts'), note=parts_note(it),            # a timeline in several parts
                    lead=None, experts=[])
         if depth and not it.children:
@@ -462,34 +463,76 @@ def _fte_value(val, places, threshold):
     return fixed(val, places)
 
 
-def _fte_section(t, col, c, tp, small_to_zero, label, anonymous=False):
+def months_of(fte):
+    """An FTE as months (x 12), to one decimal, as a Decimal: the months every WorPT table shows for it."""
+    return Decimal(fixed(float(fte) * 12, 1))
+
+
+def person_months(c, i):
+    """Member i's months over the whole grant, as (both, unfunded, funded): each year's funded and unfunded months as the
+    FTE and work-effort tables show them, added up, so every table gives the same totals."""
+    f = sum((months_of(y[2]) for y in c['r']['person_year'][i]), Decimal(0))
+    u = sum((months_of(y[1]) for y in c['r']['person_year'][i]), Decimal(0))
+    return f + u, u, f
+
+
+def in_units(months, fte):
+    """A cell holding both numbers; worpt.sty's \\WorkEffortUnits switch picks which is printed."""
+    return '\\WorkEffortValue{' + months + '}{' + fte + '}'
+
+
+def units_wanted(t):
+    """Whether a table template offers months as well as FTE (WorPT's templates do; the Sheet version's, kept for the parity
+    tests, have FTE only)."""
+    return '\\WorPTunitsFor' in t
+
+
+def _fte_section(t, col, c, tp, small_to_zero, label, anonymous=False, units=False):
+    """One section of an FTE table (funded: col 2, unfunded: col 1, both: col 0). With units, every number is given in
+    months too: a person's funded or unfunded months in a year are their FTE x 12, to one decimal (as in the work-effort
+    tables), funded plus unfunded makes "both", and the totals add up the months shown."""
     n = c['n']
     per_year, grand, out = [0.0] * n, 0.0, []
     m = re.search(r'leq\$([0-9.]+)', tp['below'])
     minvalue, places0 = float(m.group(1)), len(m.group(1).strip().split('.')[1])
+    m_per_year, m_grand = [Decimal(0)] * n, Decimal(0)
+    small_m = '{$\\leq$' + general(round(minvalue * 12, 6)) + '}'                     # the same threshold in months
+    def months_value(v, mv):
+        if v == 0: return '{\\FaintZeros{0.0}}'
+        if v <= minvalue: return small_m
+        return str(mv)
+    def value(v, mv, k):
+        f = _fte_value(v, k, minvalue)
+        return in_units(months_value(v, mv), f) if units else f
     def places(v):
         k = places0
         if not small_to_zero:
             while v > 0 and float(fixed(v, k)) == 0: k += 1
         return k
+    def months(pid, y):
+        f, u = (months_of(c['r']['person_year'][c['people'][pid]['idx']][y][j]) for j in (2, 1))
+        return (f + u, u, f)[col]
+    below = tp['below']
+    if units: below = below.replace('{$\\leq$' + m.group(1) + '}', in_units(small_m, '{$\\leq$' + m.group(1) + '}'))
     for pid in c['order']:
         q = c['people'][pid]
         total = float(q['total'][col])
         name, role = q['name'] + ('' if anonymous else tag_tex(q['m'])), q['m'].role + (tag_tex(q['m']) if anonymous else '')   # tag after the name, or the role
         if small_to_zero and 0 < total <= minvalue:
-            out.append(jrep(jrep(tp['below'], '[INSERTNAME]', name), '[INSERTROLE]', role))   # FIX-6
+            out.append(jrep(jrep(below, '[INSERTNAME]', name), '[INSERTROLE]', role))   # FIX-6
             continue
         s = jrep(jrep(tp['above'], '[INSERTNAME]', name), '[INSERTROLE]', role)
-        s = jrep(s, '[INSERTTOTAL]', _fte_value(total, places(total), minvalue))
+        mv = [months(pid, y) for y in range(n)]
+        s = jrep(s, '[INSERTTOTAL]', value(total, sum(mv), places(total)))
         vals = []
         for y in range(n):
             v = float(q['year'][y][col])
-            vals.append(jrep(tp['fte'], '[INSERTFTEVALUEFORTHISYEAR]', _fte_value(v, places(v), minvalue)))
-            per_year[y] += v; grand += v
+            vals.append(jrep(tp['fte'], '[INSERTFTEVALUEFORTHISYEAR]', value(v, mv[y], places(v))))
+            per_year[y] += v; grand += v; m_per_year[y] += mv[y]; m_grand += mv[y]
         out.append(jrep(s, '[INSERTLISTOFFTES]', ''.join(vals)))
     t = jrep(t, f'[INSERT{label}WORKEFFORTLIST]', '\n'.join(out))
-    t = jrep(t, f'[INSERTLISTOFANNUAL{label}TOTALS]', ''.join(jrep(tp['total'], '[INSERTTOTALFTEPERYEAR]', _fte_value(v, places(v), minvalue)) for v in per_year))
-    return jrep(t, f'[INSERT{label}TOTALOVERYEAR]', _fte_value(grand, places(grand), minvalue))
+    t = jrep(t, f'[INSERTLISTOFANNUAL{label}TOTALS]', ''.join(jrep(tp['total'], '[INSERTTOTALFTEPERYEAR]', value(v, mv, places(v))) for v, mv in zip(per_year, m_per_year)))
+    return jrep(t, f'[INSERT{label}TOTALOVERYEAR]', value(grand, m_grand, places(grand)))
 
 
 def fte(c, name):
@@ -503,14 +546,15 @@ def fte(c, name):
     for key, tag in (('above', 'ABOVETHRESHOLD'), ('below', 'BELOWTHRESHOLD'), ('fte', 'ANNUALFTE'), ('total', 'ANNUALTOTALFTE')):
         t, tp[key] = extract(t, f'START{tag}TEMPLATE', f'END{tag}TEMPLATE')
     t = jrep(t, '[INSERTLISTOFYEARLABELS]', ''.join(jrep(year, '[INSERTYEARNUMBER]', y) for y in range(1, n + 1)))
-    anonymous = name.startswith('isANON')
-    t = _fte_section(t, 2, c, tp, False, 'FUNDED', anonymous)
-    t = _fte_section(t, 1, c, tp, True, 'UNFUNDED', anonymous)
-    return _fte_section(t, 0, c, tp, True, 'BOTH', anonymous)
+    anonymous, units = name.startswith('isANON'), units_wanted(t)
+    t = _fte_section(t, 2, c, tp, False, 'FUNDED', anonymous, units)
+    t = _fte_section(t, 1, c, tp, True, 'UNFUNDED', anonymous, units)
+    return _fte_section(t, 0, c, tp, True, 'BOTH', anonymous, units)
 
 
 def hst(c):
     t = jsub(template('NOTANONhst'), r'\[INSERTFILENAME\]', 'NOTANONhst')
+    units = units_wanted(t)
     t = clean_up(jsub(t, r'\[INSERTLATEXFILESUBDIRECTORY\]', c['p'].latex_subdir))
     t, rowt = extract(t, 'STARTROWTEMPLATE', 'ENDROWTEMPLATE')
     out, pis = [], {}
@@ -521,7 +565,8 @@ def hst(c):
         s = jsub(s, r'\[INSERTJOB\]', m.position + ' \\newline{' + m.institution + '} \\newline{' + q['us'] + '}')
         s = jsub(s, r'\[INSERTDESC\]', m.task_summary)
         s = jsub(s, r'\[INSERTFUNDING\]', 'Y' if q['funded_total'] > 0 else 'N')
-        out.append(jsub(s, r'\[INSERTFTE\]', q['total'][0]))
+        f = q['total'][0]
+        out.append(jrep(s, '[INSERTFTE]', in_units(str(person_months(c, q['idx'])[0]), f) if units else f))   # (as the FTE tables add up)
     t = jrep(t, '[INSERTTABLECONTENT]', _closing('\n'.join(out), t, '\\WorPTkeptLine'))
     pi = pis.get('pi', '')                                                    # FIX-3: the full name
     t = jsub(t, r'\[INSERTADMINPINAME\]', pis.get('adminpi', pi), every=False)
@@ -538,7 +583,8 @@ def schedule(c):
     works on it (funded, or partly or wholly unfunded), with each member's FTE over the grant at the foot. The Sheet
     version's template (used to check parity with it) lists assignments as "id weeks" instead; both are filled here."""
     t = template('isANONschedule')
-    grid = '[STARTTEAMLEADCELLTEMPLATE]' in t
+    grid, units = '[STARTTEAMLEADCELLTEMPLATE]' in t, units_wanted(t)
+    shown = lambda f, raw: in_units(str(months_of(raw)), f) if units else f      # an FTE, and its months where the template has both
     m = re.search(r'\\def\\SlicesPerYear\{(\d+)\}', t)        # columns per year: the template says (12, months); the Sheet's had quarters
     n, slices, ntypes = c['n'], int(m.group(1)) if m else 4, 3
     order = c['order']
@@ -588,13 +634,20 @@ def schedule(c):
             unfunded = lambda pid: members[pid].collaborator or (k is not None and r['unfunded_weeks'][idx[pid], k] > 0)
             return ''.join(tp['lead'] if pid == lead else tp['none'] if pid not in on else tp['unfunded'] if unfunded(pid) else tp['funded']
                            for pid in order)
-        foot = {kind: [c['people'][pid]['total'][j] for pid in order] for kind, j in (('funded', 2), ('unfunded', 1))}
-        for kind, values in foot.items():
-            t = jrep(t, f'[INSERTTEAM{kind.upper()}FTELIST]',
-                     ''.join(jrep(tp['fte_' + (kind if float(v) else 'zero')], '[INSERTFTE]', v) for v in values))
-        t = jrep(jrep(t, '[INSERTFTEFUNDEDTOTAL]', fixed(r['project_total'][2], 2)), '[INSERTFTEUNFUNDEDTOTAL]', fixed(r['project_total'][1], 2))
+        # the foot: each member's funded and unfunded effort over the grant, and the team's; in months, the sums of the yearly
+        # months the FTE and work-effort tables show, so the tables agree
+        pm = {pid: person_months(c, idx[pid]) for pid in order}
+        both = lambda f, m: in_units(str(m), f) if units else f
+        for kind, j in (('funded', 2), ('unfunded', 1)):
+            t = jrep(t, f'[INSERTTEAM{kind.upper()}FTELIST]', ''.join(jrep(tp['fte_' + (kind if float(c['people'][pid]['total'][j]) else 'zero')], '[INSERTFTE]',
+                                                                             both(c['people'][pid]['total'][j], pm[pid][j])) for pid in order))
+        team_m = [sum((pm[pid][j] for pid in order), Decimal(0)) for j in range(3)]
+        t = jrep(jrep(t, '[INSERTFTEFUNDEDTOTAL]', both(fixed(r['project_total'][2], 2), team_m[2])),
+                 '[INSERTFTEUNFUNDEDTOTAL]', both(fixed(r['project_total'][1], 2), team_m[1]))
         totals = [fixed(r['project_total'][j], 2) for j in (1, 2)] + [row['fte'][0] for row in c['rows']]
-        t = jrep(t, '[INSERTWIDESTFTE]', max(totals, key=len))                    # (categories' totals are among the rows)
+        widest = max(totals, key=len)                                                  # (categories' totals are among the rows)
+        if units: widest = in_units(max([str(team_m[1]), str(team_m[2])] + [str(months_of(row['fte_raw'][0])) for row in c['rows']], key=len), widest)
+        t = jrep(t, '[INSERTWIDESTFTE]', widest)
     sections, section, tasks = [], None, []
     def close():
         if section is not None and tasks: sections.append(jrep(section, '[INSERTTASKSUNDERTHISCATEGORY]', '\n'.join(tasks)))
@@ -603,13 +656,13 @@ def schedule(c):
             close(); tasks = []
             section = jrep(jrep(tp['category'], '[INSERTCATEGORYLABEL]', row['label']), '[INSERTCATEGORYTITLE]', row['short'])
             section = jrep(section, '[INSERTEMPTYYEARSLICESLIST]', tp['empty'] * (n * slices))
-            if grid: section = jrep(jrep(section, '[INSERTEMPTYTEAMCELLSLIST]', tp['none'] * len(order)), '[INSERTCATEGORYFTE]', row['fte'][0])
+            if grid: section = jrep(jrep(section, '[INSERTEMPTYTEAMCELLSLIST]', tp['none'] * len(order)), '[INSERTCATEGORYFTE]', shown(row['fte'][0], row['fte_raw'][0]))
             continue
         kind = 'parent' if grid and row['has_children'] else 'subtask' if grid and row['kind'] == 'subtask' else 'task'
         s = jrep(jrep(tp[kind], '[INSERTTASKLABEL]', row['label']), '[INSERTTASKTITLE]', row['short'])
         s = jrep(s, '[INSERTYEARSLICESLIST]', timeline(row))
         if grid:
-            s = jrep(jrep(s, '[INSERTTEAMCELLSFORTHISTASK]', team_cells(row)), '[INSERTFTETOTAL]', row['fte'][0])
+            s = jrep(jrep(s, '[INSERTTEAMCELLSFORTHISTASK]', team_cells(row)), '[INSERTFTETOTAL]', shown(row['fte'][0], row['fte_raw'][0]))
         else:
             people = ([_assignment(tp, row['lead'], general(row['lead']['weeks']))] if row['lead'] else []) + [
                 _assignment(tp, e, general(e['weeks'] * len(e['unnamed']) if e['id'] == TEAM else e['weeks'])) for e in row['experts']]   # FIX-2

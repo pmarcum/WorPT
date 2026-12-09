@@ -12,13 +12,13 @@
   {
    "name": "\\WorkEffortUnits",
    "line": "\\WorkEffortUnits{FTE}",
-   "default": "months",
+   "default": "each table's own",
    "choices": [
     "months",
     "FTE"
    ],
    "group": "Wording",
-   "about": "Both work-effort tables in person-months (the default) or in FTE."
+   "about": "Effort in person-months or in FTE (1 FTE = 12 months), for every table that shows it: both FTE tables, both work-effort tables, the schedule and HST. Without it, the work-effort tables are in months and the others in FTE. Written between one table's \\input and \\begin lines, it sets that table only."
   },
   {
    "name": "\\WorPTpaperTag",

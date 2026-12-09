@@ -52,6 +52,7 @@ Refer to <b>Customizations</b> section below to add personal preferences in the 
 <pre><code>
 %:::::::::::::::::::: start isANONfte ::::::::::::::::::::::
 \input{isANONfte}   % reset file parameters
+%\WorkEffortUnits{months}     % [optional] this table in months (or FTE); for all of them, put it in the preamble instead
 
 \begin{isANONfte}
 \caption{Summary of annual work effort for each team role, for effort funded and not funded by this proposal.}

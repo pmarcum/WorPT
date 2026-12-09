@@ -14,6 +14,9 @@
 %       Default formatting preferences
 % ___________________________________________
 
+%---- FTE or months: FTE unless the preamble chose months (\WorkEffortUnits{months}); see worpt.sty
+\WorPTunitsFor{FTE}
+
 %---- required input from user
 \def\ProgramID{HST-xx-xxxxx (Cycle XX)} % user needs to fill in details
 
@@ -27,7 +30,7 @@
 \def\ContributorWidth{1.8in}      % Contributor column width
 \def\PositionWidth{1.3in}         % Position column width
 \def\FundedMemberWidth{0.22in}    % Funded(?) column width
-\def\FteWidth{0.42in}             % FTE column width
+\def\FteWidth{0.42in}             % FTE column width (wider if its heading needs it)
 \def\RoleWidth{\WorPTtitleWidth}  % Role column width: what is left (or give a width, such as 2.5in)
 
 
@@ -68,6 +71,7 @@
   \begingroup
   \csname @floatboxreset\endcsname  % measured as set in a table: some classes (aastex) use a smaller font there
   \renewcommand{\arraystretch}{\SpaceBetweenRows}\setlength{\tabcolsep}{\SpaceBetweenColumns}%
+  \sbox0{\LabelFontstyle{\WorkEffortUnitWords}}\ifdim\wd0>\FteWidth\relax\xdef\FteWidth{\the\wd0}\fi   % wide enough for its heading ("months")
   \def\RoleWidth{0pt}%
   \sbox\WorPTmeasureBox{\expandafter\tabular\expandafter{\[INSERTFILENAME]Columns}&&&&\\\endtabular}%
   \WorPTstraySpace{\[INSERTFILENAME]Columns}%
@@ -95,7 +99,7 @@
 \LabelFontstyle{\cellcolor{\HeaderColor}\color{\LabelColor}Position} \newline{\LabelFontstyle{\cellcolor{\HeaderColor}\color{\LabelColor}Institution} \newline{\LabelFontstyle{\cellcolor{\HeaderColor}\color{\LabelColor}US/Foreign}}} &
 \LabelFontstyle{\cellcolor{\HeaderColor}\color{\LabelColor}Role} & 
 \LabelFontstyle{\cellcolor{\HeaderColor}\color{\LabelColor}\$?} & 
-\LabelFontstyle{\cellcolor{\HeaderColor}\color{\LabelColor}FTE}\\
+\LabelFontstyle{\cellcolor{\HeaderColor}\color{\LabelColor}\WorkEffortUnitWords}\\
 \hline\hline}
 %---- the rows (the last row's line is \WorPTkeptLine: \hline, or across pages a line with no page break before it)
 \def\[INSERTFILENAME]Rows{%

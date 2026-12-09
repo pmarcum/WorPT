@@ -9,6 +9,9 @@
 % (not for general user unless you are planning to alter the WorPT script!)
 %
 
+%---- FTE or months: FTE unless the preamble chose months (\WorkEffortUnits{months}); see worpt.sty
+\WorPTunitsFor{FTE}
+
 \newif\ifLandScape                 % establish a boolean variable
 
 % ___________________________________________
@@ -95,8 +98,8 @@
 \def\TeamFundedFteFormat#1{\scriptsize\color{blue}{#1}}% a team member's funded FTE
 \def\TeamUnfundedFteFormat#1{\scriptsize{#1}}   % a team member's unfunded FTE
 \def\TeamZeroFteFormat#1{\scriptsize\color{lightgray}{#1}}% a team member's FTE when it is zero
-\def\TeamFundedFteLabel{\scriptsize\textbf{Funded FTE}}     % label of the bottom row of funded FTE (whole grant)
-\def\TeamUnfundedFteLabel{\scriptsize\textbf{Unfunded FTE}} % label of the bottom row of unfunded FTE (whole grant)
+\def\TeamFundedFteLabel{\scriptsize\textbf{Funded \WorkEffortUnitWords}}     % label of the bottom row of funded FTE (whole grant)
+\def\TeamUnfundedFteLabel{\scriptsize\textbf{Unfunded \WorkEffortUnitWords}} % label of the bottom row of unfunded FTE (whole grant)
 
 %--- the symbols an earlier layout of this table used (kept so captions written for it still work)
 \def\TotalFteSumHeaderIcon{\textbf{\large{$\Sigma$}}}
@@ -175,7 +178,7 @@
   \sbox0{\FteRolledUpFormat{\WidestFte}}\[INSERTFILENAME]AtLeast\WorPTfteWidth{\wd0}%
   \sbox0{\FteCategoryFormat{\WidestFte}}\[INSERTFILENAME]AtLeast\WorPTfteWidth{\wd0}%
   \sbox0{\FteGrandTotalFormat{\WidestFte}}\[INSERTFILENAME]AtLeast\WorPTfteWidth{\wd0}%
-  \sbox0{\TotalFteHeaderFontsize{TOTAL FTE}}\[INSERTFILENAME]AtLeast\WorPTfteWidth{\dimexpr\ht0+\dp0\relax}% (lies sideways)
+  \sbox0{\TotalFteHeaderFontsize{TOTAL \WorkEffortUnitWORDS}}\[INSERTFILENAME]AtLeast\WorPTfteWidth{\dimexpr\ht0+\dp0\relax}% (lies sideways)
   \global\WorPTtitleWidth=0pt \WorPTmeasuringtrue
   \sbox\WorPTmeasureBox{\expandafter\tabular\expandafter{\[INSERTFILENAME]Columns}\[INSERTFILENAME]Body\endtabular}%
   \ifLandScape\global\WorPTlandscapetrue\else\global\WorPTlandscapefalse\fi
@@ -243,7 +246,7 @@
 \multicolumn{1}{|>{\leavevmode}p{\WorPTtitleWidth}|}{\WorPTunlessMeasuring{\TaskTitleHeaderFontsize{TASK TITLES}}} % title column
 [INSERTYEARSLICELABELLIST]   % quarter labels (1,2,3,4 1,2,3,4...), each over its months
 [INSERTTEAMLABELLIST] &      % team members' labels, sideways
-\rotatebox{90}{\TotalFteHeaderFontsize{TOTAL FTE}}\\ % total fte column
+\rotatebox{90}{\TotalFteHeaderFontsize{TOTAL \WorkEffortUnitWORDS}}\\ % total fte column
 \hline
 
 % COMMENT: below template generates a single quarter label (1 through 4), spanning its three month columns, with the line

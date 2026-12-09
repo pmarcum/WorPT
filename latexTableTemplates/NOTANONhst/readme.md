@@ -51,6 +51,7 @@ Refer to <b>Customizations</b> section below to add personal preferences in the 
 <pre><code>
 %:::::::::::::::::::: start NOTANONhst ::::::::::::::::::::::
 \input{NOTANONhst} % reset file parameters
+%\WorkEffortUnits{months}     % [optional] this table in months (or FTE); for all of them, put it in the preamble instead
 \def\ProgramID{HST-xx-xxxxx (Cycle XX)} % fill in details
 
 \begin{NOTANONhst}
@@ -98,7 +99,7 @@ Without this line, the table is set in landscape mode only when it needs to be: 
 \def\ContributorWidth{<mark>1.8in</mark>}      % Contributor column width
 \def\PositionWidth{<mark>1.3in</mark>}         % Position column width
 \def\FundedMemberWidth{<mark>0.22in</mark>}    % Funded(?) column width
-\def\FteWidth{<mark>0.42in</mark>}             % FTE column width
+\def\FteWidth{<mark>0.42in</mark>}             % FTE column width (wider if its heading needs it)
 \def\RoleWidth{<mark>2.5in</mark>}             % Role column width (leave this line out to use what is left)
 </code></pre>
 The table is always as wide as the page's text; in a two-column document it spans both columns. The Role column gets the width the other columns leave, unless you give it a width here. If that would be narrower than <code>\MinTitleWidth</code>, the table is set in landscape mode, which is wider.

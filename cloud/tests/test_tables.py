@@ -140,27 +140,29 @@ def test_schedule_foot_gives_each_members_funded_and_unfunded_fte():
     funded = tex.split('\\TeamFundedFteLabel')[-1].split('\\\\')[0]          # the foot rows (the labels are defined above them too)
     unfunded = tex.split('\\TeamUnfundedFteLabel')[-1].split('\\\\')[0]
     ids = re.findall(r'\\rotatebox\{90\}\{\\\w+Team\{([^}]*)\}\}', tex)
-    values = lambda part: dict(zip(ids, re.findall(r'\\Team(?:Funded|Unfunded|Zero)FteFormat\{([^}]*)\}', part)))
-    assert values(funded) == dict(a='0.25', c='0.00') and values(unfunded) == dict(a='0.25', c='1.00')
-    assert '\\FteGrandTotalFormat{0.25}' in funded and '\\FteGrandTotalFormat{1.25}' in unfunded            # the totals, in the Total FTE column
-    assert '\\TeamZeroFteFormat{0.00}' in funded
+    values = lambda part: dict(zip(ids, re.findall(r'\\Team(?:Funded|Unfunded|Zero)FteFormat\{\\WorkEffortValue\{([^}]*)\}\{([^}]*)\}\}', part)))
+    assert values(funded) == dict(a=('3.0', '0.25'), c=('0.0', '0.00')) and values(unfunded) == dict(a=('3.0', '0.25'), c=('12.0', '1.00'))   # months, FTE
+    assert '\\FteGrandTotalFormat{\\WorkEffortValue{3.0}{0.25}}' in funded and '\\FteGrandTotalFormat{\\WorkEffortValue{15.0}{1.25}}' in unfunded   # the totals
+    assert '\\TeamZeroFteFormat{\\WorkEffortValue{0.0}{0.00}}' in funded
 
 
 def test_schedule_sets_tasks_with_subtasks_apart():
     """A task with subtasks: light blue timeline over its subtasks' span and its FTE (theirs added up) in italics; its
-    subtasks indented, with their own FTE as a task's; a category's row gives its FTE (its tasks added up), in bold."""
+    subtasks indented, with their own FTE as a task's; a category's row gives its FTE (its tasks added up), in bold. Each
+    in months too (FTE x 12, to one decimal), for the units switch."""
+    both = lambda weeks: '\\WorkEffortValue{' + str(tables.months_of(weeks / 52)) + '}{' + fixed(weeks / 52, 2) + '}'
     parent = Item('Parent task', children=[task('Sub one', [('a', 4, 0)], (1, 1), (1, 10)), task('Sub two', [('b', 2, 0)], (1, 20), (1, 30))])
     tex = build(proposal([Item('Goal', children=[parent, task('Alone', [('a', 1, 0)], (1, 40), (1, 44))])]), ['isANONschedule'])['isANONschedule']
     rows = {re.search(r'\{(A[\d.]*)\}', r).group(1): r for r in tex.split('% begin task')[1:]}
     timeline = lambda r: re.findall(r'WorPTcellcolor\{\\(\w+)\}', r)
-    assert timeline(rows['A1']) and set(timeline(rows['A1'])) == {'ParentTimelineColor'} and '\\FteRolledUpFormat{' + fixed(6 / 52, 2) + '}' in rows['A1']
+    assert timeline(rows['A1']) and set(timeline(rows['A1'])) == {'ParentTimelineColor'} and '\\FteRolledUpFormat{' + both(6) + '}' in rows['A1']
     for sub, weeks in (('A1.1', 4), ('A1.2', 2)):
         assert '\\SubtaskTitleLabel{' + sub + '}' in rows[sub] and set(timeline(rows[sub])) == {'TimelineColor'}
-        assert '\\FteTotalFormat{' + fixed(weeks / 52, 2) + '}' in rows[sub]
-    assert '\\TaskTitleLabel{A2}' in rows['A2'] and '\\FteTotalFormat{' + fixed(1 / 52, 2) + '}' in rows['A2']
+        assert '\\FteTotalFormat{' + both(weeks) + '}' in rows[sub]
+    assert '\\TaskTitleLabel{A2}' in rows['A2'] and '\\FteTotalFormat{' + both(1) + '}' in rows['A2']
     assert [len(timeline(rows[k])) for k in ('A1.1', 'A1.2', 'A1')] == [3, 3, 7]    # months 1-3 and 5-7; the parent spans 1-7
     category = tex.split('\\TaskCategoryLabel{A}')[1].split('% begin task')[0]
-    assert '\\FteCategoryFormat{' + fixed(7 / 52, 2) + '}' in category
+    assert '\\FteCategoryFormat{' + both(7) + '}' in category
 
 
 def test_team_order_by_kind_of_role_then_last_name():
@@ -391,3 +393,21 @@ def test_travel_lists_the_trips_per_team_member_in_side_by_side_lists():
     three = rows(plan(tables.TRIP_SIDES_FROM))
     assert three[0].count('\\TripsLabelFormat{Role}') == 3 and len(three) == 1 + -(-tables.TRIP_SIDES_FROM // 3)
     assert rows(plan(tables.TRIP_SIDES_FROM - 1))[0].count('\\TripsLabelFormat{Role}') == 2
+
+
+def test_the_tables_agree_on_months():
+    """In months, the FTE tables, the work-effort tables, the schedule's foot and HST give each person and the team the
+    same totals: each year's funded and unfunded months (FTE x 12, to one decimal), added up."""
+    import test_latex
+    P = test_latex.work_effort_plan(3)
+    out = build(P, ['isANONfte', 'isANONschedule', 'NOTANONhst', 'isANONworkEffort'])
+    months = lambda text: re.findall(r'\\WorkEffortValue\{\{?([^{}]*?)\}?\}\{', text)
+    fte_tbl = out['isANONfte']
+    grand = re.findall(r'\\FteGrandTotalFormat\{\\WorkEffortValue\{([^}]*)\}', out['isANONschedule'])
+    sums = re.findall(r'\\WorkEffortSumCell\{\\WorkEffortValue\{([^}]*)\}', out['isANONworkEffort'])
+    n = P.n_years
+    assert grand == [sums[3 * n], sums[3 * n + 1]]                                    # the team's funded and not funded months
+    fte_totals = [m for m in months(fte_tbl) if m][-1]                                # the grand total of funded + unfunded
+    assert Decimal(fte_totals) == Decimal(sums[3 * n + 2])
+    hst = sum(Decimal(v) for v in re.findall(r'\\WorkEffortValue\{([\d.]+)\}\{[\d.]+\}', out['NOTANONhst']))
+    assert hst == Decimal(sums[3 * n + 2])
