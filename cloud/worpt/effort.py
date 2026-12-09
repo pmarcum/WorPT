@@ -38,6 +38,7 @@ class Member:
     role: str = ''
     us: bool = True
     fte_accuracy: float | None = None
+    targets: list = None    # per year: the funded FTE Fill aims for, or None (no target that year)
 
     @property
     def collaborator(self):
@@ -112,6 +113,19 @@ class Check:
     about: str = None    # what a dismissable warning is about (e.g. "weeks=0.75"): if it changes, the warning comes back
 
 
+SMALL_TARGET = 0.1    # funded FTE: a target this small or smaller makes a fraction of a week expected (agreed Dec 8)
+
+
+def fraction_expected(m, years):
+    """Whether a fraction of a week is to be expected from member m on an item in those years (0-based), so it is no
+    sign of an FTE typed in a weeks box: m is a collaborator by role ("coll ..."; an international co-I is not), or m has
+    a funded FTE target of SMALL_TARGET or less in every one of those years. A year with no target counts against it."""
+    if m is None: return False                                            # "team", or someone not on the team
+    if m.role.strip().lower().startswith('coll'): return True
+    t = m.targets or []
+    return len(years) > 0 and all(y < len(t) and t[y] is not None and t[y] <= SMALL_TARGET for y in years)
+
+
 def from_total(weeks, unfunded, collaborator):
     """An assignment kept the old way, weeks being all the weeks with the unfunded ones among them (before December 2026,
     and in the Google Sheet version), as (funded weeks, unfunded weeks). A collaborator's weeks are all unfunded whichever
@@ -173,14 +187,19 @@ def compute(members, goals, n_years, weeks_per_fte=52, rounding='nearest'):
 
     # Weeks per person per leaf (total and unfunded), with "team" expanded to unnamed members.
     rows, cols, wk, uf = [], [], [], []
+    by_id = {m.id: m for m in members}
     for li, (lab, it) in enumerate(leaves):
         named = {a.person for a in it.assignments if a.person.lower() != TEAM}
         if not any(a.lead for a in it.assignments): checks.append(Check('fix', lab, 'has no task lead'))
         if not it.assignments or not any(a.weeks or a.unfunded for a in it.assignments): checks.append(Check('fix', lab, 'has no weeks assigned'))
+        years = np.nonzero(frac[li] > 0)[0]                      # the years the item's timeline falls in
         for a in it.assignments:
-            # under a week typed in a box: perhaps an FTE typed by mistake (a warning; small numbers of weeks are allowed)
+            # under a week typed in a box: perhaps an FTE typed by mistake (a warning; small numbers of weeks are allowed).
+            # Not for a collaborator ("coll" role), whose effort is small by nature, nor for someone whose funded FTE target
+            # is SMALL_TARGET or less in every year the item falls in; weeks Fill chose are never flagged.
+            expected = fraction_expected(by_id.get(a.person), years)
             for x, what in ((a.weeks, 'weeks'), (a.unfunded, 'unfunded weeks')):
-                if 0 < x < 1 and not (a.filled and what == 'weeks'):
+                if 0 < x < 1 and not expected and not (a.filled and what == 'weeks'):
                     checks.append(Check('warn', lab, f'{a.person} has {x:g} {what}. Verify the units (e.g., weeks and not FTE).', a.person,
                                         kind='fraction', about=f'{what}={x:g}'))
             if a.person.lower() == TEAM:

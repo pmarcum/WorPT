@@ -233,3 +233,15 @@ def test_under_a_week_typed_in_a_box_is_flagged_as_perhaps_an_fte():
     msgs = [(c.level, c.item, c.message, c.kind, c.about) for c in compute(m, [Item('G', children=[leaf])], 1)['checks']]
     assert msgs == [('warn', 'A1', 'a has 0.5 weeks. Verify the units (e.g., weeks and not FTE).', 'fraction', 'weeks=0.5'),
                     ('warn', 'A1', 'b has 0.25 unfunded weeks. Verify the units (e.g., weeks and not FTE).', 'fraction', 'unfunded weeks=0.25')]
+
+
+def test_no_fraction_warning_where_small_effort_is_expected():
+    """No fractional-weeks warning for a collaborator by role ("coll"), nor for someone whose funded FTE target is 0.1 or
+    less in every year the item falls in. An international co-I, someone with no target, or with a larger target in one of
+    those years, is still warned."""
+    m = [Member('c', 'coll(1)', us=False), Member('i', 'co-I(1)', us=False), Member('s', 'co-I(2)', targets=[0.1, 0.05]),
+         Member('n', 'co-I(3)'), Member('b', 'co-I(4)', targets=[0.1, 0.3])]
+    one = Item('x', start=(1, 1), end=(1, 52), assignments=[Assignment(p, 0.5, lead=p == 'c') for p in 'cisnb'])
+    both = Item('y', start=(1, 40), end=(2, 10), assignments=[Assignment(p, 0.5, lead=p == 'c') for p in 'sb'])
+    warned = [(c.item, c.person) for c in compute(m, [Item('G', children=[one, both])], 2)['checks'] if c.kind == 'fraction']
+    assert warned == [('A1', 'i'), ('A1', 'n'), ('A2', 'b')]          # b's target is 0.1 in year 1 but 0.3 in year 2

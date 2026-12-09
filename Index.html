@@ -872,7 +872,8 @@ function reviewedNote() {
   return '<div class="reviewed' + (cur ? ' cur' : '') + '">' + (cur ? '✓ Tables reviewed by ' + esc(who) + ', ' + esc(at) :
     (pr.reviewed_by ? 'Reviewed by ' + esc(who) + ', ' + esc(at) + '. <span class="changed">The plan has changed since then, so the tables need another look.</span>' : 'Not yet reviewed.')) +
     (cur ? ' <button type="button" class="btn" data-act="unmarkReviewed" title="Take back the mark (if it was pressed by mistake): the tables are then not reviewed.">Unmark</button>' : '') +
-    (cur ? '' : ' <button type="button" class="btn primary" data-act="markReviewed" title="Say that you have looked over the tables as the plan is now. Any later change to the plan unmarks them.">Mark tables as reviewed</button>') + '</div>';
+    (cur ? '' : ' <button type="button" class="btn primary" data-act="markReviewed" title="Say that you have looked over the tables as the plan is now. Any later change to the plan unmarks them.">Mark tables as reviewed</button>') +
+    '<p class="hint" style="margin:6px 0 0">The last step on the work plan\'s checklist: someone proofreads the finished tables (open each one here) before they go into the proposal, and marks it so the team knows. Nothing depends on the mark; any later change to the plan takes it away, since the tables then differ from what was read.</p></div>';
 }
 
 // ── freezing: once a proposal is submitted, nothing in its work plan can be changed until it is unfrozen ──────────

@@ -1423,7 +1423,7 @@ class Store:
         members = [Person(m['short_id'], m['role'], m['us'], m['fte_accuracy'], last=m['last'], first=m['first'], middle=m['middle'],
                           prefix=m['prefix'], suffix=m['suffix'], institution=m['institution'], position=m['position'],
                           bio_summary=m['bio_summary'], task_summary=m['task_summary'], trips=m['trips'],
-                          other_months=m.get('other_months') or [], tag=m.get('tag') or '') for m in data['members']]
+                          other_months=m.get('other_months') or [], tag=m.get('tag') or '', targets=m.get('targets') or []) for m in data['members']]
         nodes = {i['id']: Item(i['title'], short_title=i.get('short_title', ''), description=i.get('description', ''), start=(i['start_year'], i['start_week']) if i['start_year'] and i['start_week'] else None,
                                end=(i['end_year'], i['end_week']) if i['end_year'] and i['end_week'] else None,
                                parts=segments_of(i.get('segments'))) for i in data['items']}
