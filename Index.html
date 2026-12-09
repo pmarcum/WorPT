@@ -1224,6 +1224,11 @@ function viewItem(n, nodes) {
   if (segs.length > 1) {                                        // a timeline in parts: listed, each one removable
     html += '<div class="row timeline" style="flex-wrap:wrap"><span class="muted">Timeline' + info(HELP.timeline) + '</span><span class="muted">in ' + segs.length + ' parts:</span>' +
       segs.map(([a, b], k) => '<span class="segpart">' + esc(ywText(a) + ' – ' + ywText(b)) + '<button type="button" class="x" data-delseg="' + k + '" title="Take this part off the timeline">✕</button></span>').join('') + repeat + sub + '</div>';
+    // what a number of weeks means for a timeline in parts: the total over all of them, spread by length, not per part
+    const lens = segs.map(([a, b]) => b - a + 1), covered = lens.reduce((x, y) => x + y, 0);
+    html += '<p class="hint" style="margin:2px 0 8px">The weeks typed for this task are its <b>total over all ' + segs.length + ' parts</b>, not per part: they are spread evenly over the ' +
+      covered + ' weeks the parts cover (here ' + (lens.length > 2 ? lens.slice(0, -1).join(', ') + ' and ' + lens[lens.length - 1] : lens.join(' and ')) + ' weeks long), so a longer part gets more' +
+      (lens.every(x => x === lens[0]) ? ' (these are all the same length, so each gets an equal share)' : '') + '. Someone working 1 week at each of ' + segs.length + ' equal parts: type ' + segs.length + '.</p>';
   } else {
     html += '<div class="row timeline"><span class="muted">Timeline' + info(HELP.timeline) + '</span><span class="muted">from</span>' + ysel('start_year', it.start_year) + wbox('start_week', it.start_week) +
       '<span class="muted">to</span>' + ysel('end_year', it.end_year) + wbox('end_week', it.end_week) + repeat + sub + '</div>';
