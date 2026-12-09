@@ -82,9 +82,6 @@ input:disabled,select:disabled,textarea:disabled{opacity:.6}
 .steppanel li.done{color:var(--muted)}
 .steppanel li button{background:none;border:0;padding:0;min-height:0;color:var(--accent);cursor:pointer;font:inherit;text-align:left;text-decoration:underline}
 .steppanel .hint{margin:8px 0 0}
-.reviewed{font-size:12px;margin:0 0 10px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.reviewed.cur{border-color:#a7d7be;background:#e8f5ee;color:#14532d}
-.reviewed .changed{color:var(--accent2)}
 .frozen-note{margin:-6px 0 12px;padding:8px 12px;border:1px solid var(--accent);border-radius:8px;font-size:13px}
 #app.frozen .tl.leaf,#app.frozen .tl.leaf .bar{cursor:default}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px}
@@ -402,7 +399,7 @@ function showError(e) {
 }
 
 /** A change to the open proposal: the change and the proposal as it now stands come back together. */
-const WHILE_FROZEN = ['saveSnapshot', 'deleteSnapshot', 'updatePerson', 'createPerson', 'tablesReviewed', 'tablesUnreviewed', 'dismissCheck', 'undismissChecks'];   // not the plan itself
+const WHILE_FROZEN = ['saveSnapshot', 'deleteSnapshot', 'updatePerson', 'createPerson', 'dismissCheck', 'undismissChecks'];   // not the plan itself
 async function change(fn, ...args) {
   if (isFrozen() && !WHILE_FROZEN.includes(fn) && !(fn === 'updateProposal' && args[1] && 'frozen' in args[1]))
     throw { code: 'frozen', message: 'This work plan is frozen.' };
@@ -841,12 +838,12 @@ function weekGuide(e) {
 document.addEventListener('mousemove', weekGuide);
 document.addEventListener('scroll', () => { const g = document.getElementById('week-guide'); if (g) g.hidden = true; }, true);
 
-// ── Next step: where the work plan stands, worked out from the plan itself (nothing to tick by hand, except that the
-// tables were reviewed); it only reports, and never stops anything being done out of order ─────────────────────────
+// ── Next step: where the work plan stands, worked out from the plan itself (nothing to tick by hand); it only reports,
+// and never stops anything being done out of order ──────────────────────────────────────────────────────────────────
 function planSteps() {
   const P = S.P, ch = (P.computed || {}).checks || [], has = re => ch.some(k => re.test(k.message));
   const parents = new Set(P.items.map(i => i.parent_id)), leaves = P.items.filter(i => i.parent_id != null && !parents.has(i.id));
-  const pr = P.proposal, rv = pr.reviewed_change != null && pr.reviewed_change === P.last_change;
+  const pr = P.proposal;
   return [
     ['Set the work plan\'s years and settings', 'settings', !!(pr.title || '').trim() && pr.n_years > 0],
     ['Add the team', 'team', P.members.some(m => /^(PI|Sci-PI)$/.test(m.short_id)) && P.members.length >= 2],
@@ -855,7 +852,6 @@ function planSteps() {
     ['Enter weeks and task leads', 'plan', leaves.length > 0 && !has(/has no task lead|has no weeks assigned/)],
     ['Clear the red checks', 'plan', leaves.length > 0 && !ch.some(k => k.level === 'fix')],
     ['Write the team summaries', 'team', P.members.length > 0 && P.members.every(m => (m.bio_summary || '').trim())],
-    ['Review the tables', 'tables', rv],
   ].map(([t, tab, done]) => ({ t, tab, done }));
 }
 function nextStep() {
@@ -863,18 +859,8 @@ function nextStep() {
   const label = n < 0 ? 'All steps done ✓' : 'Next step ' + (n + 1) + ' of ' + st.length + ' ▾';
   const list = !S.stepsOpen ? '' : '<div class="steppanel"><ol>' + st.map(x => x.done ? '<li class="done"><s>' + esc(x.t) + '</s> ✓</li>'
     : '<li><button type="button" data-steptab="' + x.tab + '" title="Go to the ' + esc(TABS.find(t => t[0] === x.tab)[1]) + ' tab">' + esc(x.t) + '</button></li>').join('') +
-    '</ol><p class="hint">Worked out from the plan as it is now; a step that comes undone loses its check. Mark the tables as reviewed on the Tables tab.</p></div>';
+    '</ol><p class="hint">Worked out from the plan as it is now; a step that comes undone loses its check.</p></div>';
   return '<span class="steps"><button type="button" class="btn nextstep' + (n < 0 ? ' alldone' : '') + '" data-act="toggleSteps" aria-expanded="' + !!S.stepsOpen + '" title="The steps to a finished work plan, and the next one to do">' + label + '</button>' + list + '</span>';
-}
-function reviewedNote() {
-  const pr = S.P.proposal, cur = pr.reviewed_change != null && pr.reviewed_change === S.P.last_change;
-  const who = pr.reviewed_by && ((S.P.members.find(m => (m.email || '').toLowerCase() === pr.reviewed_by.toLowerCase()) || {}).first ? personName(S.P.members.find(m => (m.email || '').toLowerCase() === pr.reviewed_by.toLowerCase())) : pr.reviewed_by);
-  const at = pr.reviewed_at ? dateWords(new Date(pr.reviewed_at)) : '';
-  return '<div class="reviewed' + (cur ? ' cur' : '') + '">' + (cur ? '✓ Tables reviewed by ' + esc(who) + ', ' + esc(at) :
-    (pr.reviewed_by ? 'Reviewed by ' + esc(who) + ', ' + esc(at) + '. <span class="changed">The plan has changed since then, so the tables need another look.</span>' : 'Not yet reviewed.')) +
-    (cur ? ' <button type="button" class="btn" data-act="unmarkReviewed" title="Take back the mark (if it was pressed by mistake): the tables are then not reviewed.">Unmark</button>' : '') +
-    (cur ? '' : ' <button type="button" class="btn primary" data-act="markReviewed" title="Say that you have looked over the tables as the plan is now. Any later change to the plan unmarks them.">Mark tables as reviewed</button>') +
-    '<p class="hint" style="margin:6px 0 0">The last step on the work plan\'s checklist: someone proofreads the finished tables (open each one here) before they go into the proposal, and marks it so the team knows. Nothing depends on the mark; any later change to the plan takes it away, since the tables then differ from what was read.</p></div>';
 }
 
 // ── freezing: once a proposal is submitted, nothing in its work plan can be changed until it is unfrozen ──────────
@@ -920,7 +906,7 @@ async function toggleFreeze() {
   });
 }
 const FROZEN_OK = '[data-tab],[data-zoom],[data-teamview],[data-go],[data-open],[data-openitem],[data-table],[data-editperson],[data-delsnap],[data-freeze],' +
-  '[data-act="closeDetails"],[data-act="copyId"],[data-act="copyTable"],[data-act="toggleSteps"],[data-act="markReviewed"],[data-act="unmarkReviewed"],[data-act="copyProposal"],#cp-title,[data-steptab],[data-act="saveSnapshot"],[data-act="newProposal"],#snap-name,#latex,.ttext *';   // table texts are for every work plan
+  '[data-act="closeDetails"],[data-act="copyId"],[data-act="copyTable"],[data-act="toggleSteps"],[data-act="copyProposal"],#cp-title,[data-steptab],[data-act="saveSnapshot"],[data-act="newProposal"],#snap-name,#latex,.ttext *';   // table texts are for every work plan
 const TEXT_BOX = 'input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea';
 function frozenTarget(e) {                                      // a control that would change the frozen plan, or null
   if (!isFrozen() || !e.target.closest || e.target.closest('#modal')) return null;
@@ -1454,7 +1440,7 @@ function viewTables() {
     (here && S.texts ? viewText(here, 'description') + (here.caption != null ? viewText(here, 'caption') : '') : '') +
     (out.checks && out.checks.some(k => !k.dismissed) ? checkList(out.checks.filter(k => !k.dismissed), it => it, 'margin-bottom:8px') : '') + dismissedList(out.checks || [], it => it) +
     viewTableSettings(out) + viewMacros(out) + viewPreview(out) + '<pre class="latex" id="latex">' + esc(out.latex) + '</pre>';
-  return '<div class="cols"><div class="card tlist" style="flex:1 1 240px;max-width:320px">' + reviewedNote() + list + '<p class="hint">These are the tables gooTeX will pull in, and worpt.sty, which each document loads once (last in its preamble).</p></div>' +
+  return '<div class="cols"><div class="card tlist" style="flex:1 1 240px;max-width:320px">' + list + '<p class="hint">These are the tables gooTeX will pull in, and worpt.sty, which each document loads once (last in its preamble).</p></div>' +
     '<div class="card" style="flex:3 1 520px;min-width:0">' + right + '</div></div>';
 }
 // A table's description (plain text, shown here and in gooTeX, never in a document) or caption placeholder (the
@@ -1652,11 +1638,10 @@ const ACTIONS = {
     await change('updateProposal', S.pid, { version: S.P.proposal.version, macros: ($('#macros-edit') || {}).value || '' });
     toast('Macros saved.', true); loadTable(S.table, true);
   }),
-  unmarkReviewed: () => attempt(async () => { await change('tablesUnreviewed', S.pid); toast('Mark taken back: the tables are not reviewed.', true); }),
   copyProposal: () => {
     const p = S.P.proposal;
     modal('<h2>Copy this work plan</h2><p style="line-height:1.5;margin-top:0">A new work plan with everything in this one: settings and macros, the team (roles, tags, targets, summaries, trips, who may edit), ' +
-      'the tasks and timelines, everyone\'s weeks and the budget. Not its snapshots, Undo steps, frozen state or tables-reviewed mark. The two are separate: changing one never changes the other.</p>' +
+      'the tasks and timelines, everyone\'s weeks and the budget. Not its snapshots, Undo steps or frozen state. The two are separate: changing one never changes the other.</p>' +
       '<label class="f">Title of the copy<input id="cp-title" maxlength="300" value="' + esc('Copy of ' + p.title) + '"></label>' +
       '<div class="actions"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn primary" id="cp-go">Make the copy</button></div>', m => {
       m.querySelector('[data-x]').onclick = closeModal;
@@ -1667,7 +1652,6 @@ const ACTIONS = {
       const t = m.querySelector('#cp-title'); t.focus(); t.select();
     });
   },
-  markReviewed: () => attempt(async () => { await change('tablesReviewed', S.pid); toast('Tables marked as reviewed.', true); }),
   newProposal, newPerson: async () => { const p = await editPerson(null); if (p && S.pid) { S.amPick = p.id; await loadPeople(); render(); } },   // made from the team: chosen, ready to add
   addCategory: () => addItem(null, ''),
   addTask: () => { const n = tree().find(x => x.item.id === S.sel); let g = n && n.item; while (g && g.parent_id != null) g = S.P.items.find(i => i.id === g.parent_id); if (g) addItem(g.id, ''); },
